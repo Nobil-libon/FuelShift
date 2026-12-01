@@ -20,12 +20,19 @@ import {
   callReturnShift,
   loadManagerPendingReviews,
   loadManagerShiftReviewDetail,
-  type ProfileDisplayQueryClient,
 } from "@/lib/rpc/shift-review";
+import { createProfileDisplayClient } from "@/lib/supabase/profile-query";
+import {
+  callGetDashboard,
+  callGetShiftHistory,
+  loadAllAttendantNozzles,
+} from "@/lib/rpc/station-reads";
 import type {
+  AttendantNozzleDto,
   AvailabilityDto,
   CollectionsInputDto,
   CurrentShiftDto,
+  DashboardDto,
   ManagerPendingReviewsDto,
   ManagerShiftReviewDetailDto,
   MeterPreviewDto,
@@ -34,6 +41,8 @@ import type {
   RpcResult,
   ShiftAuditPageDto,
   ShiftDetailDto,
+  ShiftHistoryPageDto,
+  ShiftStatus,
 } from "@/types/contracts";
 
 export async function openShiftAction(requestId: string): Promise<RpcResult<ShiftDetailDto>> {
@@ -118,20 +127,6 @@ export async function submitShiftAction(
   return callSubmitShift(supabase, requestId, shiftId, expectedVersion);
 }
 
-function toProfileQueryClient(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-): ProfileDisplayQueryClient {
-  return {
-    async fetchProfilesByIds(ids) {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, full_name, role, is_active")
-        .in("id", [...ids]);
-      return { data, error };
-    },
-  };
-}
-
 export async function fetchManagerPendingReviewsAction(
   beforeShiftNumber?: string | null,
   limit?: number,
@@ -141,7 +136,7 @@ export async function fetchManagerPendingReviewsAction(
   }
   await requireRole("MANAGER");
   const supabase = await createClient();
-  return loadManagerPendingReviews(supabase, toProfileQueryClient(supabase), {
+  return loadManagerPendingReviews(supabase, createProfileDisplayClient(supabase), {
     beforeShiftNumber,
     limit,
   });
@@ -157,7 +152,7 @@ export async function fetchManagerShiftReviewDetailAction(
   }
   await requireRole("MANAGER");
   const supabase = await createClient();
-  return loadManagerShiftReviewDetail(supabase, toProfileQueryClient(supabase), shiftId, {
+  return loadManagerShiftReviewDetail(supabase, createProfileDisplayClient(supabase), shiftId, {
     beforeAuditId,
     limit: auditLimit,
   });
@@ -211,4 +206,35 @@ export async function approveShiftAction(
   await requireRole("MANAGER");
   const supabase = await createClient();
   return callApproveShift(supabase, requestId, shiftId, expectedVersion, remark);
+}
+
+export async function fetchDashboardAction(): Promise<RpcResult<DashboardDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireProfile();
+  const supabase = await createClient();
+  return callGetDashboard(supabase);
+}
+
+export async function fetchAttendantNozzlesAction(): Promise<RpcResult<AttendantNozzleDto[]>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireRole("ATTENDANT");
+  const supabase = await createClient();
+  return loadAllAttendantNozzles(supabase);
+}
+
+export async function fetchShiftHistoryAction(
+  status?: ShiftStatus | null,
+  beforeShiftNumber?: string | null,
+  limit?: number,
+): Promise<RpcResult<ShiftHistoryPageDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireProfile();
+  const supabase = await createClient();
+  return callGetShiftHistory(supabase, { status, beforeShiftNumber, limit });
 }

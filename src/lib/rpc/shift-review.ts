@@ -1,9 +1,7 @@
 import { z } from "zod";
 import {
   attendantDisplaySchema,
-  pageLimitSchema,
   pendingReviewsPageSchema,
-  positiveBigIdCursorSchema,
   profileDtoSchema,
   reviewRemarkSchema,
   shiftAuditPageSchema,
@@ -17,7 +15,7 @@ import {
   type ShiftAuditPageDto,
   type ShiftDetailDto,
 } from "../../types/contracts";
-import { parseRpcEnvelope, type RpcCaller } from "./envelope";
+import { parseRpcEnvelope, validateBigIdPagination, type RpcCaller } from "./envelope";
 
 const positiveVersionSchema = z.number().int().positive();
 
@@ -33,33 +31,11 @@ export interface ProfileDisplayQueryClient {
   ): Promise<{ data: unknown[] | null; error: unknown }>;
 }
 
-function validatePaginationOptions(
-  cursor: string | null | undefined,
-  limit: number | undefined,
-): { ok: true; cursor: string | null; limit: number } | { ok: false } {
-  if ((limit as unknown) === null) {
-    return { ok: false };
-  }
-  const effectiveLimit = limit ?? 20;
-  const limitParsed = pageLimitSchema.safeParse(effectiveLimit);
-  if (!limitParsed.success) {
-    return { ok: false };
-  }
-  if (cursor === undefined || cursor === null) {
-    return { ok: true, cursor: null, limit: limitParsed.data };
-  }
-  const cursorParsed = positiveBigIdCursorSchema.safeParse(cursor);
-  if (!cursorParsed.success) {
-    return { ok: false };
-  }
-  return { ok: true, cursor: cursorParsed.data, limit: limitParsed.data };
-}
-
 export async function callGetManagerPendingReviews(
   client: RpcCaller,
   options: { beforeShiftNumber?: string | null; limit?: number } = {},
 ): Promise<RpcResult<PendingReviewsPageDto>> {
-  const page = validatePaginationOptions(options.beforeShiftNumber, options.limit);
+  const page = validateBigIdPagination(options.beforeShiftNumber, options.limit);
   if (!page.ok) {
     return INVALID_INPUT_ERROR;
   }
@@ -86,7 +62,7 @@ export async function callGetShiftAudit(
   client: RpcCaller,
   options: { shiftId?: string | null; beforeAuditId?: string | null; limit?: number } = {},
 ): Promise<RpcResult<ShiftAuditPageDto>> {
-  const page = validatePaginationOptions(options.beforeAuditId, options.limit);
+  const page = validateBigIdPagination(options.beforeAuditId, options.limit);
   if (!page.ok) {
     return INVALID_INPUT_ERROR;
   }

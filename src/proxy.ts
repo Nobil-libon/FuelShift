@@ -22,4 +22,4 @@ export async function proxy(request: NextRequest) {
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
   return response;
 }
-export const config = { matcher: ["/", "/login", "/attendant/:path*", "/manager/:path*"] };
+export const config = { matcher: ["/", "/login", "/unauthorized", "/attendant/:path*", "/manager/:path*"] };

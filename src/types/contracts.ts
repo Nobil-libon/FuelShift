@@ -246,3 +246,126 @@ export const managerShiftReviewDetailSchema = z
   })
   .strict();
 export type ManagerShiftReviewDetailDto = z.infer<typeof managerShiftReviewDetailSchema>;
+
+export const nozzleCodeSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .pipe(z.string().regex(/^[A-Z0-9_-]{1,24}$/));
+
+export const positivePriceInputSchema = z
+  .string()
+  .regex(/^[0-9]{1,4}(\.[0-9]{1,2})?$/)
+  .refine((value) => {
+    const [whole, frac = ""] = value.split(".");
+    return BigInt(whole + frac.padEnd(2, "0")) >= BigInt(1);
+  }, "Price must be at least 0.01");
+
+export const nozzleSchema = z
+  .object({
+    id: z.uuid(),
+    code: z.string().regex(/^[A-Z0-9_-]{1,24}$/),
+    product: productSchema,
+    price_per_litre: positivePriceStringSchema,
+    initial_reading: litreStringSchema,
+    is_active: z.boolean(),
+    created_by: z.uuid(),
+    created_at: isoUtcStringSchema,
+    updated_at: isoUtcStringSchema,
+  })
+  .strict();
+export type NozzleDto = z.infer<typeof nozzleSchema>;
+
+export const attendantNozzleSchema = z
+  .object({
+    id: z.uuid(),
+    code: z.string().regex(/^[A-Z0-9_-]{1,24}$/),
+    product: productSchema,
+    price_per_litre: positivePriceStringSchema,
+  })
+  .strict();
+export type AttendantNozzleDto = z.infer<typeof attendantNozzleSchema>;
+
+export const settingsSchema = z
+  .object({
+    id: z.literal(1),
+    discrepancy_threshold: nonNegativeMoneyStringSchema,
+    updated_by: z.uuid().nullable(),
+    updated_at: isoUtcStringSchema,
+  })
+  .strict();
+export type SettingsDto = z.infer<typeof settingsSchema>;
+
+export const createNozzleInputSchema = z
+  .object({
+    code: nozzleCodeSchema,
+    product: productSchema,
+    price_text: positivePriceInputSchema,
+    initial_text: metreInputStringSchema,
+  })
+  .strict();
+export type CreateNozzleInputDto = z.infer<typeof createNozzleInputSchema>;
+
+export const nozzlePatchSchema = z
+  .object({
+    code: nozzleCodeSchema.optional(),
+    product: productSchema.optional(),
+    initial_reading: metreInputStringSchema.optional(),
+    is_active: z.boolean().optional(),
+    reactivation_verified: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    (patch) =>
+      patch.code !== undefined ||
+      patch.product !== undefined ||
+      patch.initial_reading !== undefined ||
+      patch.is_active !== undefined,
+    "At least one mutable nozzle field is required",
+  );
+export type NozzlePatchDto = z.infer<typeof nozzlePatchSchema>;
+
+export const attendantDashboardSchema = z
+  .object({
+    role: z.literal("ATTENDANT"),
+    current_shift: shiftSummarySchema.nullable(),
+    recent: z.array(shiftSummarySchema),
+    available: z.boolean(),
+  })
+  .strict();
+export type AttendantDashboardDto = z.infer<typeof attendantDashboardSchema>;
+
+export const managerDashboardSchema = z
+  .object({
+    role: z.literal("MANAGER"),
+    current_shift: shiftSummarySchema.nullable(),
+    pending_count: z.number().int().nonnegative(),
+    active_nozzle_count: z.number().int().nonnegative(),
+    settings: settingsSchema,
+  })
+  .strict();
+export type ManagerDashboardDto = z.infer<typeof managerDashboardSchema>;
+
+export const dashboardSchema = z.discriminatedUnion("role", [
+  attendantDashboardSchema,
+  managerDashboardSchema,
+]);
+export type DashboardDto = z.infer<typeof dashboardSchema>;
+
+export function codePaginatedPageSchema<T extends z.ZodTypeAny>(itemSchema: T) {
+  return z
+    .object({
+      items: z.array(itemSchema),
+      next_cursor: z.string().regex(/^[A-Z0-9_-]{1,24}$/).nullable(),
+    })
+    .strict();
+}
+
+export const attendantNozzlesPageSchema = codePaginatedPageSchema(attendantNozzleSchema);
+export type AttendantNozzlesPageDto = z.infer<typeof attendantNozzlesPageSchema>;
+
+export const managerNozzlesPageSchema = codePaginatedPageSchema(nozzleSchema);
+export type ManagerNozzlesPageDto = z.infer<typeof managerNozzlesPageSchema>;
+
+export const shiftHistoryPageSchema = paginatedPageSchema(shiftSummarySchema);
+export type ShiftHistoryPageDto = z.infer<typeof shiftHistoryPageSchema>;

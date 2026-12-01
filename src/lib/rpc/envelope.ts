@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { rpcErrorEnvelopeSchema, type RpcResult } from "../../types/contracts";
+import {
+  pageLimitSchema,
+  positiveBigIdCursorSchema,
+  rpcErrorEnvelopeSchema,
+  type RpcResult,
+} from "../../types/contracts";
 
 export interface RpcCaller {
   rpc: (
@@ -13,6 +18,27 @@ export const SAFE_FALLBACK_ERROR: RpcResult<never> = {
   code: "INTERNAL",
   message: "Operation could not be completed. Please try again.",
 };
+
+export function validateBigIdPagination(
+  cursor: string | null | undefined,
+  limit: number | undefined,
+): { ok: true; cursor: string | null; limit: number } | { ok: false } {
+  if ((limit as unknown) === null) {
+    return { ok: false };
+  }
+  const limitParsed = pageLimitSchema.safeParse(limit ?? 20);
+  if (!limitParsed.success) {
+    return { ok: false };
+  }
+  if (cursor === undefined || cursor === null) {
+    return { ok: true, cursor: null, limit: limitParsed.data };
+  }
+  const cursorParsed = positiveBigIdCursorSchema.safeParse(cursor);
+  if (!cursorParsed.success) {
+    return { ok: false };
+  }
+  return { ok: true, cursor: cursorParsed.data, limit: limitParsed.data };
+}
 
 export function parseRpcEnvelope<T>(
   raw: unknown,

@@ -19,6 +19,6 @@ export const requireProfile = cache(async () => {
 
 export async function requireRole(role: Role) {
   const profile = await requireProfile();
-  if (profile.role !== role) redirect("/login?error=access");
+  if (profile.role !== role) redirect("/unauthorized");
   return profile;
 }
