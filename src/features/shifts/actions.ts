@@ -13,14 +13,26 @@ import {
   callSaveShiftDraft,
   callSubmitShift,
 } from "@/lib/rpc/shift-draft";
+import {
+  callApproveShift,
+  callGetShiftAudit,
+  callGetShiftDetail,
+  callReturnShift,
+  loadManagerPendingReviews,
+  loadManagerShiftReviewDetail,
+  type ProfileDisplayQueryClient,
+} from "@/lib/rpc/shift-review";
 import type {
   AvailabilityDto,
   CollectionsInputDto,
   CurrentShiftDto,
+  ManagerPendingReviewsDto,
+  ManagerShiftReviewDetailDto,
   MeterPreviewDto,
   ReadingInputDto,
   ReconciliationPreviewDto,
   RpcResult,
+  ShiftAuditPageDto,
   ShiftDetailDto,
 } from "@/types/contracts";
 
@@ -104,4 +116,99 @@ export async function submitShiftAction(
   await requireRole("ATTENDANT");
   const supabase = await createClient();
   return callSubmitShift(supabase, requestId, shiftId, expectedVersion);
+}
+
+function toProfileQueryClient(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): ProfileDisplayQueryClient {
+  return {
+    async fetchProfilesByIds(ids) {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name, role, is_active")
+        .in("id", [...ids]);
+      return { data, error };
+    },
+  };
+}
+
+export async function fetchManagerPendingReviewsAction(
+  beforeShiftNumber?: string | null,
+  limit?: number,
+): Promise<RpcResult<ManagerPendingReviewsDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireRole("MANAGER");
+  const supabase = await createClient();
+  return loadManagerPendingReviews(supabase, toProfileQueryClient(supabase), {
+    beforeShiftNumber,
+    limit,
+  });
+}
+
+export async function fetchManagerShiftReviewDetailAction(
+  shiftId: string,
+  beforeAuditId?: string | null,
+  auditLimit?: number,
+): Promise<RpcResult<ManagerShiftReviewDetailDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireRole("MANAGER");
+  const supabase = await createClient();
+  return loadManagerShiftReviewDetail(supabase, toProfileQueryClient(supabase), shiftId, {
+    beforeAuditId,
+    limit: auditLimit,
+  });
+}
+
+export async function fetchShiftDetailAction(shiftId: string): Promise<RpcResult<ShiftDetailDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireProfile();
+  const supabase = await createClient();
+  return callGetShiftDetail(supabase, shiftId);
+}
+
+export async function fetchShiftAuditAction(
+  shiftId: string | null,
+  beforeAuditId?: string | null,
+  limit?: number,
+): Promise<RpcResult<ShiftAuditPageDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireProfile();
+  const supabase = await createClient();
+  return callGetShiftAudit(supabase, { shiftId, beforeAuditId, limit });
+}
+
+export async function returnShiftAction(
+  requestId: string,
+  shiftId: string,
+  expectedVersion: number,
+  remark: string,
+): Promise<RpcResult<ShiftDetailDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireRole("MANAGER");
+  const supabase = await createClient();
+  return callReturnShift(supabase, requestId, shiftId, expectedVersion, remark);
+}
+
+export async function approveShiftAction(
+  requestId: string,
+  shiftId: string,
+  expectedVersion: number,
+  remark: string,
+): Promise<RpcResult<ShiftDetailDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireRole("MANAGER");
+  const supabase = await createClient();
+  return callApproveShift(supabase, requestId, shiftId, expectedVersion, remark);
 }

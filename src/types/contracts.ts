@@ -18,6 +18,12 @@ export const positivePriceStringSchema = z
 export const nonNegativeMoneyStringSchema = z.string().regex(/^[0-9]{1,18}\.[0-9]{2}$/);
 export const signedMoneyStringSchema = z.string().regex(/^-?[0-9]{1,18}\.[0-9]{2}$/);
 export const bigIdStringSchema = z.string().regex(/^[1-9][0-9]*$/);
+export const positiveBigIdCursorSchema = bigIdStringSchema.refine((value) => {
+  const num = BigInt(value);
+  return num >= BigInt(1) && num <= BigInt("9223372036854775807");
+}, "Cursor exceeds signed 64-bit positive range");
+export const pageLimitSchema = z.number().int().min(1).max(50);
+export const reviewRemarkSchema = z.string().trim().min(1).max(500);
 export const isoUtcStringSchema = z.string().min(1);
 export const nonNilUuidSchema = z
   .uuid()
@@ -152,3 +158,91 @@ export const profileDtoSchema = z.object({
   is_active: z.boolean(),
 });
 export type ProfileDto = z.infer<typeof profileDtoSchema>;
+
+export const auditActorKindSchema = z.enum(["APP", "ADMIN"]);
+export const auditEntityTypeSchema = z.enum(["SHIFT", "NOZZLE", "SETTINGS", "PROFILE"]);
+export const auditActionSchema = z.enum([
+  "SHIFT_OPENED",
+  "READINGS_UPDATED",
+  "COLLECTIONS_UPDATED",
+  "SHIFT_SUBMITTED",
+  "SHIFT_RETURNED",
+  "SHIFT_APPROVED",
+  "NOZZLE_CREATED",
+  "NOZZLE_UPDATED",
+  "PRICE_CHANGED",
+  "THRESHOLD_CHANGED",
+  "PROFILE_PROVISIONED",
+  "PROFILE_ACTIVATED",
+  "PROFILE_DEACTIVATED",
+  "ACCOUNT_RECOVERY",
+]);
+
+export const auditSchema = z
+  .object({
+    id: bigIdStringSchema,
+    shift_id: z.uuid().nullable(),
+    actor_id: z.uuid().nullable(),
+    actor_kind: auditActorKindSchema,
+    operator_ref: z.string().min(1).max(120).nullable(),
+    request_id: nonNilUuidSchema,
+    action: auditActionSchema,
+    entity_type: auditEntityTypeSchema,
+    entity_id: z.string().min(1).max(100),
+    before_data: z.record(z.string(), z.unknown()).nullable(),
+    after_data: z.record(z.string(), z.unknown()).nullable(),
+    remark: z.string().min(1).max(500).nullable(),
+    created_at: isoUtcStringSchema,
+  })
+  .strict();
+export type AuditDto = z.infer<typeof auditSchema>;
+
+export function paginatedPageSchema<T extends z.ZodTypeAny>(itemSchema: T) {
+  return z
+    .object({
+      items: z.array(itemSchema),
+      next_cursor: bigIdStringSchema.nullable(),
+    })
+    .strict();
+}
+
+export const pendingReviewsPageSchema = paginatedPageSchema(shiftSummarySchema);
+export type PendingReviewsPageDto = z.infer<typeof pendingReviewsPageSchema>;
+
+export const shiftAuditPageSchema = paginatedPageSchema(auditSchema);
+export type ShiftAuditPageDto = z.infer<typeof shiftAuditPageSchema>;
+
+export const attendantDisplaySchema = z
+  .object({
+    id: z.uuid(),
+    full_name: z.string().trim().min(1).max(100),
+    is_active: z.boolean(),
+  })
+  .strict();
+export type AttendantDisplayDto = z.infer<typeof attendantDisplaySchema>;
+
+export const managerPendingReviewItemSchema = z
+  .object({
+    shift: shiftSummarySchema,
+    attendant: attendantDisplaySchema.nullable(),
+  })
+  .strict();
+export type ManagerPendingReviewItemDto = z.infer<typeof managerPendingReviewItemSchema>;
+
+export const managerPendingReviewsSchema = z
+  .object({
+    items: z.array(managerPendingReviewItemSchema),
+    next_cursor: bigIdStringSchema.nullable(),
+  })
+  .strict();
+export type ManagerPendingReviewsDto = z.infer<typeof managerPendingReviewsSchema>;
+
+export const managerShiftReviewDetailSchema = z
+  .object({
+    detail: shiftDetailSchema,
+    attendant: attendantDisplaySchema.nullable(),
+    reviewer: attendantDisplaySchema.nullable(),
+    audit: shiftAuditPageSchema,
+  })
+  .strict();
+export type ManagerShiftReviewDetailDto = z.infer<typeof managerShiftReviewDetailSchema>;
