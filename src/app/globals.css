@@ -1,0 +1,6 @@
+@import "tailwindcss";
+:root { color-scheme: light; }
+body { background: #f4f7f7; color: #172c32; font-family: Arial, Helvetica, sans-serif; }
+label { display: block; font-size: .875rem; font-weight: 600; margin-bottom: .5rem; }
+input { display: block; width: 100%; min-height: 44px; border: 1px solid #94a3b8; border-radius: .5rem; background: white; padding: .65rem .8rem; }
+input:focus-visible { outline: 2px solid #115e59; outline-offset: 2px; }
