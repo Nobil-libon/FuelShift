@@ -434,7 +434,7 @@ BEGIN
   IF NEW.status IN ('SUBMITTED'::public.status, 'APPROVED'::public.status) THEN
     SELECT pg_catalog.count(*)::integer,
            pg_catalog.count(*) FILTER (WHERE sr.closing_reading IS NULL)::integer,
-           pg_catalog.coalesce(pg_catalog.sum(sr.sales_amount), 0.00)::numeric(20,2)
+           COALESCE(pg_catalog.sum(sr.sales_amount), 0.00)::numeric(20,2)
       INTO v_reading_count, v_incomplete_count, v_expected_sales
     FROM public.shift_readings AS sr
     WHERE sr.shift_id = OLD.id;

@@ -84,7 +84,7 @@ BEGIN
       v_current_dto := private.shift_summary_dto(v_unresolved);
     END IF;
 
-    SELECT pg_catalog.coalesce(
+    SELECT COALESCE(
       pg_catalog.jsonb_agg(private.shift_summary_dto(r) ORDER BY r.shift_number DESC),
       '[]'::pg_catalog.jsonb
     )

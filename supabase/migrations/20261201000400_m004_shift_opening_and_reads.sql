@@ -112,7 +112,7 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  SELECT pg_catalog.coalesce(
+  SELECT COALESCE(
     pg_catalog.jsonb_agg(private.reading_dto(sr) ORDER BY sr.nozzle_id ASC),
     '[]'::pg_catalog.jsonb
   )
@@ -254,7 +254,7 @@ BEGIN
       RAISE EXCEPTION 'OPEN|INTEGRITY_ERROR|Active nozzle count exceeds 100';
     END IF;
 
-    SELECT pg_catalog.coalesce(pg_catalog.max(updated_at), '-infinity'::timestamptz)
+    SELECT COALESCE(pg_catalog.max(updated_at), '-infinity'::timestamptz)
       INTO v_last_ts
     FROM public.shifts;
     v_now := GREATEST(pg_catalog.clock_timestamp(), v_last_ts);

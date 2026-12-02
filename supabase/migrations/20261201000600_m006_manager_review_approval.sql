@@ -61,7 +61,7 @@ BEGIN
   IF v_num < 1 OR v_num > 9223372036854775807::pg_catalog.numeric THEN
     RETURN NULL;
   END IF;
-  RETURN p_raw::pg_catalog.bigint;
+  RETURN p_raw::pg_catalog.int8;
 END
 $$;
 REVOKE ALL ON FUNCTION private.parse_positive_bigid(text) FROM PUBLIC, anon, authenticated, service_role;
@@ -443,7 +443,7 @@ BEGIN
     v_now := GREATEST(
       pg_catalog.clock_timestamp(),
       v_shift.updated_at,
-      pg_catalog.coalesce(v_shift.submitted_at, '-infinity'::timestamptz),
+      COALESCE(v_shift.submitted_at, '-infinity'::timestamptz),
       v_col_row.updated_at
     );
 
@@ -601,7 +601,7 @@ BEGIN
                 OR sr.litres_sold IS DISTINCT FROM (sr.closing_reading - sr.opening_reading)
                 OR sr.sales_amount IS DISTINCT FROM pg_catalog.round((sr.closing_reading - sr.opening_reading) * sr.price_snapshot, 2)
            )::integer,
-           pg_catalog.coalesce(
+           COALESCE(
              pg_catalog.sum(pg_catalog.round((sr.closing_reading - sr.opening_reading) * sr.price_snapshot, 2)),
              0.00
            )::numeric(20,2)
@@ -650,7 +650,7 @@ BEGIN
     v_now := GREATEST(
       pg_catalog.clock_timestamp(),
       v_shift.updated_at,
-      pg_catalog.coalesce(v_shift.submitted_at, '-infinity'::timestamptz),
+      COALESCE(v_shift.submitted_at, '-infinity'::timestamptz),
       v_col_row.updated_at
     );
 

@@ -617,7 +617,7 @@ BEGIN
     END IF;
 
     -- 4. Lock children in stable order and capture before snapshots.
-    SELECT pg_catalog.coalesce(
+    SELECT COALESCE(
       pg_catalog.jsonb_agg(private.reading_dto(sr) ORDER BY sr.nozzle_id ASC),
       '[]'::pg_catalog.jsonb
     )
@@ -643,7 +643,7 @@ BEGIN
     v_now := GREATEST(
       pg_catalog.clock_timestamp(),
       v_shift.updated_at,
-      pg_catalog.coalesce(v_before_col_row.updated_at, '-infinity'::timestamptz)
+      COALESCE(v_before_col_row.updated_at, '-infinity'::timestamptz)
     );
 
     -- 6. Apply child reading closings in nozzle_id ASC order.
@@ -830,7 +830,7 @@ BEGIN
 
     SELECT pg_catalog.count(*)::integer,
            pg_catalog.count(*) FILTER (WHERE sr.closing_reading IS NULL)::integer,
-           pg_catalog.coalesce(pg_catalog.sum(sr.sales_amount), 0.00)::numeric(20,2)
+           COALESCE(pg_catalog.sum(sr.sales_amount), 0.00)::numeric(20,2)
       INTO v_reading_count, v_incomplete_count, v_total_sales
     FROM (
       SELECT * FROM public.shift_readings
