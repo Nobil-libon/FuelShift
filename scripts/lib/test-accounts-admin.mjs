@@ -1,8 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import dns from 'node:dns';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+dns.setDefaultResultOrder('ipv4first');
 
 export const ACCOUNT_KIND_TEST_ONLY = 'TEST_ONLY';
 export const TEST_NAME_PREFIX = '[TEST] ';
@@ -138,6 +141,12 @@ export function assertNoClientSecretExposure(env) {
   if (!serviceKey) {
     throw new Error('SUPABASE_SERVICE_ROLE_KEY environment variable is required.');
   }
+  if ((serviceKey.startsWith('"') && serviceKey.endsWith('"')) || (serviceKey.startsWith("'") && serviceKey.endsWith("'"))) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY must not include surrounding quotes.');
+  }
+  if (/[\s\u0000-\u001f\u007f-\uffff]/.test(serviceKey)) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY contains invalid whitespace, control, or non-ASCII characters.');
+  }
   return serviceKey;
 }
 
@@ -229,42 +238,160 @@ export function runSqlViaSupabaseCli({ mode, projectRef, workdir, remoteDb, sql,
   }
 }
 
-export async function listAllAuthUsersByEmail(supabaseUrl, serviceRoleKey) {
+export function redactSensitiveText(input, maxLen = 600) {
+  let text = String(input ?? '');
+  text = text.replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]');
+  text = text.replace(/\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}(?:\.[A-Za-z0-9_-]*)?/g, '[REDACTED_JWT]');
+  text = text.replace(/\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+/g, '[REDACTED_KEY]');
+  text = text.replace(/(postgres(?:ql)?:\/\/[^:\s/@]+:)[^@\s/]+(@)/gi, '$1[REDACTED]$2');
+  text = text.replace(/(password|apikey|service_role_key|pgpassword)\s*[:=]\s*[^\s,;}"']+/gi, '$1=[REDACTED]');
+  text = text.replace(/\s+/g, ' ').trim();
+  if (text.length > maxLen) {
+    return `${text.slice(0, maxLen)}...[truncated]`;
+  }
+  return text;
+}
+
+export function formatSafeError(err) {
+  if (!err) return 'Unknown error';
+  if (typeof err === 'string') return redactSensitiveText(err);
+
+  const seen = new Set();
+  const parts = [];
+  let current = err;
+  let depth = 0;
+
+  while (current && typeof current === 'object' && !seen.has(current) && depth < 6) {
+    seen.add(current);
+    const name = current.name && current.name !== 'Error' ? `${current.name}: ` : '';
+    const msg = redactSensitiveText(current.message || String(current));
+    const meta = [];
+    if (current.code) meta.push(`code=${current.code}`);
+    if (current.errno !== undefined && current.errno !== current.code) meta.push(`errno=${current.errno}`);
+    if (current.syscall) meta.push(`syscall=${current.syscall}`);
+    if (current.hostname) meta.push(`host=${current.hostname}`);
+    if (current.address) meta.push(`address=${current.address}`);
+    if (current.port) meta.push(`port=${current.port}`);
+    if (typeof current.status === 'number') meta.push(`exit=${current.status}`);
+    const suffix = meta.length > 0 ? ` (${meta.join(', ')})` : '';
+    parts.push(`${depth === 0 ? '' : 'cause: '}${name}${msg}${suffix}`);
+
+    if (current.stderr) {
+      const safeStderr = redactSensitiveText(current.stderr);
+      if (safeStderr) parts.push(`stderr: ${safeStderr}`);
+    }
+
+    if (Array.isArray(current.errors) && current.errors.length > 0) {
+      const inner = current.errors
+        .slice(0, 3)
+        .map((sub) => formatSafeError(sub))
+        .join('; ');
+      parts.push(`errors: [${inner}]`);
+    }
+    current = current.cause;
+    depth += 1;
+  }
+
+  return parts.join(' | ');
+}
+
+export async function authAdminFetchJson({
+  url,
+  method = 'GET',
+  serviceRoleKey,
+  body = undefined,
+  label = 'Auth Admin API request',
+  timeoutMs = 20000,
+  maxAttempts = 1,
+  fetchImpl = fetch,
+}) {
+  const safePath = (() => {
+    try {
+      const u = new URL(url);
+      return `${u.origin}${u.pathname}`;
+    } catch {
+      return '<invalid-url>';
+    }
+  })();
+
+  let lastErr;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    let res;
+    try {
+      res = await fetchImpl(url, {
+        method,
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      lastErr = new Error(`${label} failed (${method} ${safePath}, attempt ${attempt}/${maxAttempts}): ${formatSafeError(err)}`, {
+        cause: err,
+      });
+      if (attempt < maxAttempts) {
+        continue;
+      }
+      throw lastErr;
+    }
+
+    const rawText = await res.text();
+    if (!res.ok) {
+      const rayId = res.headers?.get?.('cf-ray');
+      const rayInfo = rayId ? `, cf-ray=${rayId}` : '';
+      const safeBody = rawText ? redactSensitiveText(rawText) : '<empty body>';
+      throw new Error(`${label} returned HTTP ${res.status} (${method} ${safePath}${rayInfo}): ${safeBody}`);
+    }
+
+    if (!rawText) return {};
+    try {
+      return JSON.parse(rawText);
+    } catch (parseErr) {
+      throw new Error(
+        `${label} returned non-JSON HTTP ${res.status} (${method} ${safePath}): ${redactSensitiveText(rawText)}`,
+        { cause: parseErr },
+      );
+    }
+  }
+  throw lastErr;
+}
+
+export async function listAllAuthUsersByEmail(supabaseUrl, serviceRoleKey, fetchImpl = fetch) {
   const byEmail = new Map();
   let page = 1;
   while (true) {
-    const res = await fetch(`${supabaseUrl}/auth/v1/admin/users?page=${page}&per_page=1000`, {
+    const body = await authAdminFetchJson({
+      url: `${supabaseUrl}/auth/v1/admin/users?page=${page}&per_page=100`,
       method: 'GET',
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
+      serviceRoleKey,
+      label: 'Failed listing Auth users',
+      maxAttempts: 2,
+      fetchImpl,
     });
-    if (!res.ok) {
-      throw new Error(`Failed listing Auth users (HTTP ${res.status}): ${await res.text()}`);
-    }
-    const body = await res.json();
     const users = Array.isArray(body?.users) ? body.users : [];
     for (const u of users) {
       if (u?.email) {
         byEmail.set(normalizeEmail(u.email), u);
       }
     }
-    if (users.length < 1000) break;
+    if (users.length < 100) break;
     page += 1;
   }
   return byEmail;
 }
 
-export async function createConfirmedTestAuthUser(supabaseUrl, serviceRoleKey, normalizedEmail, password) {
-  const res = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
+export async function createConfirmedTestAuthUser(supabaseUrl, serviceRoleKey, normalizedEmail, password, fetchImpl = fetch) {
+  const body = await authAdminFetchJson({
+    url: `${supabaseUrl}/auth/v1/admin/users`,
     method: 'POST',
-    headers: {
-      apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
+    serviceRoleKey,
+    label: `Failed creating Auth user ${normalizedEmail}`,
+    maxAttempts: 1,
+    fetchImpl,
+    body: {
       email: normalizedEmail,
       password,
       email_confirm: true,
@@ -273,32 +400,24 @@ export async function createConfirmedTestAuthUser(supabaseUrl, serviceRoleKey, n
         purpose: 'qa-smoke-only',
       },
       user_metadata: {},
-    }),
+    },
   });
-  if (!res.ok) {
-    throw new Error(`Failed creating Auth user ${normalizedEmail} (HTTP ${res.status}): ${await res.text()}`);
-  }
-  const body = await res.json();
   return body?.user ?? body;
 }
 
-export async function updateTestAuthUser(supabaseUrl, serviceRoleKey, userId, patch) {
+export async function updateTestAuthUser(supabaseUrl, serviceRoleKey, userId, patch, fetchImpl = fetch) {
   const safePatch = { ...patch };
   // Never pass email or trigger confirmation/invite/recovery links
   delete safePatch.email;
-  const res = await fetch(`${supabaseUrl}/auth/v1/admin/users/${userId}`, {
+  const body = await authAdminFetchJson({
+    url: `${supabaseUrl}/auth/v1/admin/users/${userId}`,
     method: 'PUT',
-    headers: {
-      apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(safePatch),
+    serviceRoleKey,
+    label: `Failed updating Auth user ${userId}`,
+    maxAttempts: 1,
+    fetchImpl,
+    body: safePatch,
   });
-  if (!res.ok) {
-    throw new Error(`Failed updating Auth user ${userId} (HTTP ${res.status}): ${await res.text()}`);
-  }
-  const body = await res.json();
   return body?.user ?? body;
 }
 

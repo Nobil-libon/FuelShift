@@ -8,6 +8,8 @@ import {
   ACCOUNT_KIND_TEST_ONLY,
   assertIsTestOnlyAuthUser,
   assertNoClientSecretExposure,
+  authAdminFetchJson,
+  formatSafeError,
   generateUniquePassword,
   getNormalizedTestAccounts,
   normalizeEmail,
@@ -427,4 +429,67 @@ test("Provisioning and deactivation scripts suppress outbound emails, remove sha
       assert.equal(content.includes(forbiddenRef), false, `${file} must not reference ${forbiddenRef}`);
     }
   }
+});
+
+test("Admin HTTP/transport error formatter exposes cause and HTTP 400 body while redacting secrets", async () => {
+  assert.throws(
+    () => assertNoClientSecretExposure({ SUPABASE_SERVICE_ROLE_KEY: '"quoted-secret"' }),
+    /surrounding quotes/,
+  );
+  assert.throws(
+    () => assertNoClientSecretExposure({ SUPABASE_SERVICE_ROLE_KEY: "line1\nline2" }),
+    /invalid whitespace/,
+  );
+
+  const rootCause = Object.assign(new Error("connect timeout"), {
+    code: "UND_ERR_CONNECT_TIMEOUT",
+    address: "104.18.38.10",
+    port: 443,
+    stderr: "postgresql://postgres:dbSecretPass@db.host:5432/postgres password=OneTimeGenPass!99 pgpassword=AnotherSecret sb_secret_abc123XYZ",
+  });
+  const topErr = new TypeError("fetch failed Bearer supersecretvalue eyJhbGciOiJIUzI1NiJ9.eyJzIjozfQ.sig", {
+    cause: rootCause,
+  });
+  const formatted = formatSafeError(topErr);
+  assert.ok(formatted.includes("UND_ERR_CONNECT_TIMEOUT"));
+  assert.ok(formatted.includes("104.18.38.10"));
+  for (const leaked of [
+    "supersecretvalue",
+    "eyJhbGci",
+    "dbSecretPass",
+    "OneTimeGenPass!99",
+    "AnotherSecret",
+    "sb_secret_abc123XYZ",
+  ]) {
+    assert.equal(formatted.includes(leaked), false, `Formatted error leaked sensitive token: ${leaked}`);
+  }
+  assert.ok(formatted.includes("Bearer [REDACTED]"));
+  assert.ok(formatted.includes("[REDACTED_JWT]"));
+  assert.ok(formatted.includes("postgresql://postgres:[REDACTED]@db.host:5432/postgres"));
+  assert.ok(formatted.includes("password=[REDACTED]"));
+  assert.ok(formatted.includes("pgpassword=[REDACTED]"));
+  assert.ok(formatted.includes("[REDACTED_KEY]"));
+
+  await assert.rejects(
+    () =>
+      authAdminFetchJson({
+        url: "https://myejcmouwulpsmwvbbcz.supabase.co/auth/v1/admin/users?page=1&per_page=100",
+        method: "GET",
+        serviceRoleKey: "secret-key-not-logged",
+        label: "Failed listing Auth users",
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ code: 400, error_code: "validation_failed", msg: "Bad query" }), {
+            status: 400,
+            headers: { "cf-ray": "abc123-SIN" },
+          }),
+      }),
+    (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      assert.ok(msg.includes("HTTP 400"));
+      assert.ok(msg.includes("cf-ray=abc123-SIN"));
+      assert.ok(msg.includes("validation_failed"));
+      assert.equal(msg.includes("secret-key-not-logged"), false);
+      return true;
+    },
+  );
 });

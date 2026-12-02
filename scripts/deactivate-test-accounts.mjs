@@ -3,6 +3,7 @@ import {
   ACCOUNT_KIND_TEST_ONLY,
   assertIsTestOnlyAuthUser,
   assertNoClientSecretExposure,
+  formatSafeError,
   getNormalizedTestAccounts,
   listAllAuthUsersByEmail,
   parseCliArgs,
@@ -157,6 +158,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err?.message || err);
+  console.error(formatSafeError(err));
   process.exit(1);
 });
