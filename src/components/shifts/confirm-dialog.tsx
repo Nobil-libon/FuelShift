@@ -10,6 +10,7 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = "default",
   pending = false,
+  confirmDisabled = false,
   onCancel,
   onConfirm,
   children,
@@ -20,6 +21,7 @@ export function ConfirmDialog({
   confirmLabel: string;
   confirmVariant?: "default" | "danger";
   pending?: boolean;
+  confirmDisabled?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
   children?: React.ReactNode;
@@ -56,7 +58,7 @@ export function ConfirmDialog({
             type="button"
             variant={confirmVariant}
             onClick={onConfirm}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
           >
             {pending ? "Processing…" : confirmLabel}
           </Button>

@@ -322,6 +322,10 @@ export const nozzlePatchSchema = z
       patch.initial_reading !== undefined ||
       patch.is_active !== undefined,
     "At least one mutable nozzle field is required",
+  )
+  .refine(
+    (patch) => patch.reactivation_verified === undefined || patch.is_active === true,
+    "reactivation_verified is only permitted when reactivating an inactive nozzle",
   );
 export type NozzlePatchDto = z.infer<typeof nozzlePatchSchema>;
 

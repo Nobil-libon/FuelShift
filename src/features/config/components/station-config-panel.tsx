@@ -409,6 +409,7 @@ export function StationConfigPanel({
         description="Confirm that the physical dispenser meter baseline has been verified before reactivating this nozzle for future shifts."
         confirmLabel="Confirm reactivation"
         pending={pending?.startsWith("toggle:") ?? false}
+        confirmDisabled={!reactivationDialog?.verified}
         onCancel={() => setReactivationDialog(null)}
         onConfirm={() => {
           if (reactivationDialog && reactivationDialog.verified) {
@@ -431,7 +432,7 @@ export function StationConfigPanel({
             />
             <span>
               I confirm physical meter continuity for nozzle {reactivationDialog.nozzle.code} has
-              been verified (`reactivation_verified = true`).
+              been verified.
             </span>
           </label>
         )}
