@@ -21,10 +21,10 @@ const m004 = fs.readFileSync("supabase/migrations/20261201000400_m004_shift_open
 const sha256 = (text: string) =>
   crypto.createHash("sha256").update(text).digest("hex").toUpperCase();
 
-test("M001, M002, and M003 migrations remain unmodified", () => {
+test("M001, M002, and M003 migrations match verified baselines", () => {
   assert.equal(sha256(m001), "665543FC7A2FDBD57DE50A392AA1566D201AAF7CCB13F74E189F50DD691F3629");
   assert.equal(sha256(m002), "72C423B2645C525EBD91023538E7CCC1EA0DBE132F09F986B2ECD00093625610");
-  assert.equal(sha256(m003), "BF6234379DDC8E5C630D896F7646F8CADE076791376A07B7D80E927AC1E045C0");
+  assert.equal(sha256(m003), "845940FA8D1E1F6CA43B4E4E3233D821A9A3E473E47EDAB18677ED59DC11AE52");
 });
 
 test("M004 opening migration enforces baseline continuity, security, and no premature grants", () => {

@@ -44,22 +44,23 @@ assert.equal(
 );
 assert.equal(
   sha256('supabase/migrations/20261201000300_m003_shift_domain.sql'),
-  'BF6234379DDC8E5C630D896F7646F8CADE076791376A07B7D80E927AC1E045C0',
-  'M003 must remain unmodified',
+  '845940FA8D1E1F6CA43B4E4E3233D821A9A3E473E47EDAB18677ED59DC11AE52',
+  'M003 must remain at verified hash',
 );
 assert.equal(
   sha256('supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql'),
-  'ABE1412D9DB0BB0282E56828B4E270630B6BF81E32EE72139E97474D285F7D3F',
+  '8D009F460ADF6477B3F35C0093978A4C52D3E3A64270D34931EB47C2CE3803F9',
   'M004 opening migration must match verified hash',
 );
 assert.equal(
   sha256('supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql'),
-  '664F12C37B8596E69623A26C6555BEFE114EA50AB0625CF3CF78A949B1DC603D',
+  '86D33F3E6358631987C427E639AB89EA5A0ED01B34D5FAFFF2E1BAEF2FC2CBC9',
   'M005 draft/reconciliation migration must match verified hash',
 );
 
 const m006Path = 'supabase/migrations/20261201000600_m006_manager_review_approval.sql';
 const sql = fs.readFileSync(m006Path, 'utf8');
+assert.ok(!/\bpg_catalog\.(?:coalesce|nullif|greatest|least|bigint|smallint|integer|int|boolean)\b/i.test(sql), 'no invalid pg_catalog SQL keyword or alias type qualification');
 const statements = split.splitAndTrim(sql);
 const tree = await parser.parse(sql);
 

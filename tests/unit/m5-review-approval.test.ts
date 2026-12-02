@@ -537,12 +537,12 @@ function assertFail(res: unknown, expectedCode: string): void {
   assert.equal(r.code, expectedCode);
 }
 
-test("M001-M005 remain unmodified and M006 enforces owner isolation, search_path, triggers reuse, and no premature grants", () => {
+test("M001-M005 match verified baselines and M006 enforces owner isolation, search_path, triggers reuse, and no premature grants", () => {
   assert.equal(sha256("supabase/migrations/20261201000100_m001_foundation.sql"), "665543FC7A2FDBD57DE50A392AA1566D201AAF7CCB13F74E189F50DD691F3629");
   assert.equal(sha256("supabase/migrations/20261201000200_m002_config_and_audit.sql"), "72C423B2645C525EBD91023538E7CCC1EA0DBE132F09F986B2ECD00093625610");
-  assert.equal(sha256("supabase/migrations/20261201000300_m003_shift_domain.sql"), "BF6234379DDC8E5C630D896F7646F8CADE076791376A07B7D80E927AC1E045C0");
-  assert.equal(sha256("supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql"), "ABE1412D9DB0BB0282E56828B4E270630B6BF81E32EE72139E97474D285F7D3F");
-  assert.equal(sha256("supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql"), "664F12C37B8596E69623A26C6555BEFE114EA50AB0625CF3CF78A949B1DC603D");
+  assert.equal(sha256("supabase/migrations/20261201000300_m003_shift_domain.sql"), "845940FA8D1E1F6CA43B4E4E3233D821A9A3E473E47EDAB18677ED59DC11AE52");
+  assert.equal(sha256("supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql"), "8D009F460ADF6477B3F35C0093978A4C52D3E3A64270D34931EB47C2CE3803F9");
+  assert.equal(sha256("supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql"), "86D33F3E6358631987C427E639AB89EA5A0ED01B34D5FAFFF2E1BAEF2FC2CBC9");
 
   const m006 = fs.readFileSync("supabase/migrations/20261201000600_m006_manager_review_approval.sql", "utf8");
   const m003 = fs.readFileSync("supabase/migrations/20261201000300_m003_shift_domain.sql", "utf8");

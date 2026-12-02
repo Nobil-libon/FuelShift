@@ -65,11 +65,11 @@ function assertRpcFailCode<T>(res: RpcResult<T>, expectedCode: string): void {
   }
 }
 
-test("M001-M004 migrations remain unmodified and M005 preserves security invariants", () => {
+test("M001-M004 migrations match verified baselines and M005 preserves security invariants", () => {
   assert.equal(sha256(m001), "665543FC7A2FDBD57DE50A392AA1566D201AAF7CCB13F74E189F50DD691F3629");
   assert.equal(sha256(m002), "72C423B2645C525EBD91023538E7CCC1EA0DBE132F09F986B2ECD00093625610");
-  assert.equal(sha256(m003), "BF6234379DDC8E5C630D896F7646F8CADE076791376A07B7D80E927AC1E045C0");
-  assert.equal(sha256(m004), "ABE1412D9DB0BB0282E56828B4E270630B6BF81E32EE72139E97474D285F7D3F");
+  assert.equal(sha256(m003), "845940FA8D1E1F6CA43B4E4E3233D821A9A3E473E47EDAB18677ED59DC11AE52");
+  assert.equal(sha256(m004), "8D009F460ADF6477B3F35C0093978A4C52D3E3A64270D34931EB47C2CE3803F9");
   assert.ok(m005.includes("pg_catalog.abs(v_discrepancy) > v_threshold"));
   assert.ok(!m005.includes("auth.uid"));
   assert.ok(!/GRANT\s+EXECUTE\s+ON\s+FUNCTION/i.test(m005));

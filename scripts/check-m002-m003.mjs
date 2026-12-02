@@ -97,6 +97,10 @@ async function validateMigration(filePath, expected) {
   for (const bodyMatch of sql.matchAll(/LANGUAGE sql[\s\S]*?AS \$\$([\s\S]*?)\$\$/g)) {
     await parser.parse(bodyMatch[1]);
   }
+  assert.ok(
+    !/\bpg_catalog\.(?:coalesce|nullif|greatest|least|bigint|smallint|integer|int|boolean)\b/i.test(sql),
+    `${filePath}: must not schema-qualify SQL keywords or parser alias types`,
+  );
 
   console.log(`PASS: ${filePath} (SHA256=${sha256(filePath)}, statements=${statements.length}, grammar=${tree.version})`);
 }

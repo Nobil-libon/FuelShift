@@ -44,12 +44,13 @@ assert.equal(
 );
 assert.equal(
   sha256('supabase/migrations/20261201000300_m003_shift_domain.sql'),
-  'BF6234379DDC8E5C630D896F7646F8CADE076791376A07B7D80E927AC1E045C0',
-  'M003 must remain unmodified',
+  '845940FA8D1E1F6CA43B4E4E3233D821A9A3E473E47EDAB18677ED59DC11AE52',
+  'M003 must remain at verified hash',
 );
 
 const m004Path = 'supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql';
 const sql = fs.readFileSync(m004Path, 'utf8');
+assert.ok(!/\bpg_catalog\.(?:coalesce|nullif|greatest|least|bigint|smallint|integer|int|boolean)\b/i.test(sql), 'no invalid pg_catalog SQL keyword or alias type qualification');
 const statements = split.splitAndTrim(sql);
 const tree = await parser.parse(sql);
 

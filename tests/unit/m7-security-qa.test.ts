@@ -65,11 +65,11 @@ const EXPECTED_INTERNAL_PRIVATES = [
 test("M001-M007 hashes match verified baseline and M008 enforces exact 20-RPC + 2-RLS grant boundary", () => {
   assert.equal(sha256("supabase/migrations/20261201000100_m001_foundation.sql"), "665543FC7A2FDBD57DE50A392AA1566D201AAF7CCB13F74E189F50DD691F3629");
   assert.equal(sha256("supabase/migrations/20261201000200_m002_config_and_audit.sql"), "72C423B2645C525EBD91023538E7CCC1EA0DBE132F09F986B2ECD00093625610");
-  assert.equal(sha256("supabase/migrations/20261201000300_m003_shift_domain.sql"), "BF6234379DDC8E5C630D896F7646F8CADE076791376A07B7D80E927AC1E045C0");
-  assert.equal(sha256("supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql"), "ABE1412D9DB0BB0282E56828B4E270630B6BF81E32EE72139E97474D285F7D3F");
-  assert.equal(sha256("supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql"), "664F12C37B8596E69623A26C6555BEFE114EA50AB0625CF3CF78A949B1DC603D");
-  assert.equal(sha256("supabase/migrations/20261201000600_m006_manager_review_approval.sql"), "11720AD66785025DA2FF65A21C0995F0B2BCCD45AD5C1C3683E72668192A911E");
-  assert.equal(sha256("supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql"), "DD73A008F7F83A36FE71531DE3A5BB8FE5BFFBCAD0BB8F9D3AF9F319C5F7E7D6");
+  assert.equal(sha256("supabase/migrations/20261201000300_m003_shift_domain.sql"), "845940FA8D1E1F6CA43B4E4E3233D821A9A3E473E47EDAB18677ED59DC11AE52");
+  assert.equal(sha256("supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql"), "8D009F460ADF6477B3F35C0093978A4C52D3E3A64270D34931EB47C2CE3803F9");
+  assert.equal(sha256("supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql"), "86D33F3E6358631987C427E639AB89EA5A0ED01B34D5FAFFF2E1BAEF2FC2CBC9");
+  assert.equal(sha256("supabase/migrations/20261201000600_m006_manager_review_approval.sql"), "B1559AAB45571465A479A88ABD24460319774C041A808798E96B7AE66080EA0F");
+  assert.equal(sha256("supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql"), "142C3BD2FE86F820CE0026812BF78A341B1D22538548FD638BA419B3F1FB26CB");
   assert.equal(sha256("supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql"), "06F035A6D2405523E08245D0F1B19002D45C3360C57D67E4FB130322B4BB7F6B");
 
   const m008 = fs.readFileSync("supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql", "utf8");
@@ -194,4 +194,26 @@ test("M008 scoped role-switch preconditions, restoration, rollback atomicity, an
   assert.ok(m008.includes("m.admin_option IS TRUE"));
   assert.ok(m008.includes("m.set_option IS FALSE"));
   assert.ok(m008.includes("m.inherit_option IS FALSE"));
+});
+
+test("Runtime SQL defect regression: migrations reject pg_catalog.coalesce and keyword alias types like pg_catalog.bigint", () => {
+  const migrations = [
+    "supabase/migrations/20261201000100_m001_foundation.sql",
+    "supabase/migrations/20261201000200_m002_config_and_audit.sql",
+    "supabase/migrations/20261201000300_m003_shift_domain.sql",
+    "supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql",
+    "supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql",
+    "supabase/migrations/20261201000600_m006_manager_review_approval.sql",
+    "supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql",
+    "supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql",
+  ];
+
+  const badCatalogPattern = /\bpg_catalog\.(?:coalesce|nullif|greatest|least|bigint|smallint|integer|int|boolean)\b/i;
+  for (const filePath of migrations) {
+    const sql = fs.readFileSync(filePath, "utf8").replace(/^--.*$/gm, "");
+    assert.equal(badCatalogPattern.test(sql), false, `${filePath} must not schema-qualify SQL keywords or parser alias types`);
+  }
+
+  const m006 = fs.readFileSync("supabase/migrations/20261201000600_m006_manager_review_approval.sql", "utf8");
+  assert.ok(m006.includes("RETURN p_raw::pg_catalog.int8;"));
 });
