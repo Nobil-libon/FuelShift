@@ -330,13 +330,13 @@ BEGIN
     RAISE EXCEPTION 'M007 read surface owner isolation assertion failed';
   END IF;
 
-  IF pg_catalog.has_function_privilege('PUBLIC', 'public.get_dashboard()', 'EXECUTE')
+  IF pg_catalog.has_function_privilege('public', 'public.get_dashboard()', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.get_dashboard()', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.get_dashboard()', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.get_active_nozzles(text, integer)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.get_active_nozzles(text, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.get_active_nozzles(text, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.get_active_nozzles(text, integer)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.get_shift_history(public.status, text, integer)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.get_shift_history(public.status, text, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.get_shift_history(public.status, text, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.get_shift_history(public.status, text, integer)', 'EXECUTE') THEN
     RAISE EXCEPTION 'M007 premature RPC execution grant assertion failed';

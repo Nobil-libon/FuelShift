@@ -739,19 +739,19 @@ BEGIN
     RAISE EXCEPTION 'M006 manager review owner isolation assertion failed';
   END IF;
 
-  IF pg_catalog.has_function_privilege('PUBLIC', 'public.get_manager_pending_reviews(text, integer)', 'EXECUTE')
+  IF pg_catalog.has_function_privilege('public', 'public.get_manager_pending_reviews(text, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.get_manager_pending_reviews(text, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.get_manager_pending_reviews(text, integer)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.get_shift_detail(uuid)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.get_shift_detail(uuid)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.get_shift_detail(uuid)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.get_shift_detail(uuid)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.get_shift_audit(uuid, text, integer)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.get_shift_audit(uuid, text, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.get_shift_audit(uuid, text, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.get_shift_audit(uuid, text, integer)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.return_shift(uuid, uuid, integer, text)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.return_shift(uuid, uuid, integer, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.return_shift(uuid, uuid, integer, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.return_shift(uuid, uuid, integer, text)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.approve_shift(uuid, uuid, integer, text)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.approve_shift(uuid, uuid, integer, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.approve_shift(uuid, uuid, integer, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.approve_shift(uuid, uuid, integer, text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'M006 premature RPC execution grant assertion failed';

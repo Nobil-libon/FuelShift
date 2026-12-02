@@ -1034,16 +1034,16 @@ BEGIN
     RAISE EXCEPTION 'M002 singleton settings seed assertion failed';
   END IF;
 
-  IF pg_catalog.has_function_privilege('PUBLIC', 'public.set_threshold(uuid, text)', 'EXECUTE')
+  IF pg_catalog.has_function_privilege('public', 'public.set_threshold(uuid, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.set_threshold(uuid, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.set_threshold(uuid, text)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.change_price(uuid, uuid, text)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.change_price(uuid, uuid, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.change_price(uuid, uuid, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.change_price(uuid, uuid, text)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.create_nozzle(uuid, text, public.product, text, text)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.create_nozzle(uuid, text, public.product, text, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.create_nozzle(uuid, text, public.product, text, text)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.create_nozzle(uuid, text, public.product, text, text)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.update_nozzle(uuid, uuid, jsonb)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.update_nozzle(uuid, uuid, jsonb)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.update_nozzle(uuid, uuid, jsonb)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.update_nozzle(uuid, uuid, jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION 'M002 premature RPC execution grant assertion failed';

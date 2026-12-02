@@ -288,7 +288,7 @@ BEGIN
   END IF;
 
   FOREACH v_sig IN ARRAY v_public_rpcs LOOP
-    IF pg_catalog.has_function_privilege('PUBLIC', v_sig, 'EXECUTE')
+    IF pg_catalog.has_function_privilege('public', v_sig, 'EXECUTE')
        OR pg_catalog.has_function_privilege('anon', v_sig, 'EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated', v_sig, 'EXECUTE') THEN
       RAISE EXCEPTION 'M008 public RPC ACL assertion failed for %', v_sig;
@@ -296,7 +296,7 @@ BEGIN
   END LOOP;
 
   FOREACH v_sig IN ARRAY v_internal_privates LOOP
-    IF pg_catalog.has_function_privilege('PUBLIC', v_sig, 'EXECUTE')
+    IF pg_catalog.has_function_privilege('public', v_sig, 'EXECUTE')
        OR pg_catalog.has_function_privilege('anon', v_sig, 'EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated', v_sig, 'EXECUTE') THEN
       RAISE EXCEPTION 'M008 private function leakage detected for %', v_sig;

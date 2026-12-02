@@ -950,16 +950,16 @@ BEGIN
     RAISE EXCEPTION 'M005 draft/reconciliation owner isolation assertion failed';
   END IF;
 
-  IF pg_catalog.has_function_privilege('PUBLIC', 'public.preview_meter_sales(uuid, integer, jsonb)', 'EXECUTE')
+  IF pg_catalog.has_function_privilege('public', 'public.preview_meter_sales(uuid, integer, jsonb)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.preview_meter_sales(uuid, integer, jsonb)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.preview_meter_sales(uuid, integer, jsonb)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.preview_reconciliation(uuid, integer, jsonb, jsonb)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.preview_reconciliation(uuid, integer, jsonb, jsonb)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.preview_reconciliation(uuid, integer, jsonb, jsonb)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.preview_reconciliation(uuid, integer, jsonb, jsonb)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.save_shift_draft(uuid, uuid, integer, jsonb, jsonb)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.save_shift_draft(uuid, uuid, integer, jsonb, jsonb)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.save_shift_draft(uuid, uuid, integer, jsonb, jsonb)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.save_shift_draft(uuid, uuid, integer, jsonb, jsonb)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.submit_shift(uuid, uuid, integer)', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.submit_shift(uuid, uuid, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.submit_shift(uuid, uuid, integer)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.submit_shift(uuid, uuid, integer)', 'EXECUTE') THEN
     RAISE EXCEPTION 'M005 premature RPC execution grant assertion failed';

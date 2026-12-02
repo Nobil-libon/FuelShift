@@ -453,13 +453,13 @@ BEGIN
     RAISE EXCEPTION 'M004 opening owner isolation assertion failed';
   END IF;
 
-  IF pg_catalog.has_function_privilege('PUBLIC', 'public.open_shift(uuid)', 'EXECUTE')
+  IF pg_catalog.has_function_privilege('public', 'public.open_shift(uuid)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.open_shift(uuid)', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.open_shift(uuid)', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.get_station_availability()', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.get_station_availability()', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.get_station_availability()', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.get_station_availability()', 'EXECUTE')
-     OR pg_catalog.has_function_privilege('PUBLIC', 'public.get_current_shift()', 'EXECUTE')
+     OR pg_catalog.has_function_privilege('public', 'public.get_current_shift()', 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', 'public.get_current_shift()', 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', 'public.get_current_shift()', 'EXECUTE') THEN
     RAISE EXCEPTION 'M004 premature RPC execution grant assertion failed';
