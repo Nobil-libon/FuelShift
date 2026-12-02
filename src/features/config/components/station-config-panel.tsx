@@ -344,11 +344,9 @@ export function StationConfigPanel({
                     <td className="px-3 py-3 font-mono text-xs">{n.initial_reading} L</td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
-                        <label htmlFor={`price-${n.id}`} className="sr-only">
-                          Price per litre for {n.code}
-                        </label>
                         <input
                           id={`price-${n.id}`}
+                          aria-label={`Price per litre for ${n.code}`}
                           type="text"
                           inputMode="decimal"
                           value={priceDrafts[n.id] ?? n.price_per_litre}

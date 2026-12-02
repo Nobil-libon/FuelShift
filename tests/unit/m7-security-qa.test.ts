@@ -217,3 +217,41 @@ test("Runtime SQL defect regression: migrations reject pg_catalog.coalesce and k
   const m006 = fs.readFileSync("supabase/migrations/20261201000600_m006_manager_review_approval.sql", "utf8");
   assert.ok(m006.includes("RETURN p_raw::pg_catalog.int8;"));
 });
+
+test("Local QA Supabase config gate stays disabled by default and in production builds", async () => {
+  const { getPublicConfig, PROJECT_URL } = await import("../../src/lib/supabase/config");
+  const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const prevKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const prevAllow = process.env.NEXT_PUBLIC_FUELSHIFT_ALLOW_LOCAL_QA;
+  const env = process.env as Record<string, string | undefined>;
+  const prevNodeEnv = env.NODE_ENV;
+  try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_local_test";
+    delete process.env.NEXT_PUBLIC_FUELSHIFT_ALLOW_LOCAL_QA;
+    env.NODE_ENV = "test";
+    assert.equal(getPublicConfig(), null);
+
+    process.env.NEXT_PUBLIC_FUELSHIFT_ALLOW_LOCAL_QA = "1";
+    env.NODE_ENV = "production";
+    assert.equal(getPublicConfig(), null);
+
+    env.NODE_ENV = "development";
+    assert.deepEqual(getPublicConfig(), {
+      url: "http://127.0.0.1:54321",
+      key: "sb_publishable_local_test",
+    });
+
+    process.env.NEXT_PUBLIC_SUPABASE_URL = PROJECT_URL;
+    env.NODE_ENV = "production";
+    assert.deepEqual(getPublicConfig(), {
+      url: PROJECT_URL,
+      key: "sb_publishable_local_test",
+    });
+  } finally {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevKey;
+    process.env.NEXT_PUBLIC_FUELSHIFT_ALLOW_LOCAL_QA = prevAllow;
+    env.NODE_ENV = prevNodeEnv;
+  }
+});

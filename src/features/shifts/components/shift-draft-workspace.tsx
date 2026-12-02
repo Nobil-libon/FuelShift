@@ -378,11 +378,9 @@ export function ShiftDraftWorkspace({
                       <td className="px-3 py-3 text-slate-700">{row.product}</td>
                       <td className="px-3 py-3 font-mono text-xs">{row.opening}</td>
                       <td className="px-3 py-2">
-                        <label htmlFor={`closing-${row.nozzle_id}`} className="sr-only">
-                          Closing reading for {row.code}
-                        </label>
                         <input
                           id={`closing-${row.nozzle_id}`}
+                          aria-label={`Closing reading for ${row.code}`}
                           type="text"
                           inputMode="decimal"
                           value={closingInputs[row.nozzle_id] ?? ""}
