@@ -52,6 +52,10 @@ async function validateMigration(filePath, expected) {
   assert.equal(statements.filter(classify.isPipelineIncompatible).length, 0, `${filePath}: no pipeline-incompatible statements`);
   assert.ok(!sql.includes('-- pg-delta: transaction=false'), `${filePath}: no transaction opt-out`);
   assert.ok(!sql.includes('auth.uid'), `${filePath}: no runtime auth.uid() dependency`);
+  assert.ok(!/pg_catalog\.has_function_privilege\('PUBLIC'/i.test(sql.replace(/'public'/g, '')), `${filePath}: invalid uppercase 'PUBLIC' role literal`);
+  if (filePath.includes('m002_config_and_audit.sql')) {
+    assert.equal((sql.match(/pg_catalog\.has_function_privilege\('public',/g) ?? []).length, 4);
+  }
   for (const plBody of sql.matchAll(/LANGUAGE plpgsql[\s\S]*?AS \$\$([\s\S]*?)\$\$/g)) {
     assert.ok(!/\bEXECUTE\b/i.test(plBody[1]), `${filePath}: no dynamic SQL EXECUTE inside PL/pgSQL body`);
   }

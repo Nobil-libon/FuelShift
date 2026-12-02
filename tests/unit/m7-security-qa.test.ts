@@ -64,12 +64,13 @@ const EXPECTED_INTERNAL_PRIVATES = [
 
 test("M001-M007 hashes match verified baseline and M008 enforces exact 20-RPC + 2-RLS grant boundary", () => {
   assert.equal(sha256("supabase/migrations/20261201000100_m001_foundation.sql"), "665543FC7A2FDBD57DE50A392AA1566D201AAF7CCB13F74E189F50DD691F3629");
-  assert.equal(sha256("supabase/migrations/20261201000200_m002_config_and_audit.sql"), "62564612F39880BA8A636A54707076965DFDA513D2A3DD945DCA06131458CAB3");
+  assert.equal(sha256("supabase/migrations/20261201000200_m002_config_and_audit.sql"), "72C423B2645C525EBD91023538E7CCC1EA0DBE132F09F986B2ECD00093625610");
   assert.equal(sha256("supabase/migrations/20261201000300_m003_shift_domain.sql"), "BF6234379DDC8E5C630D896F7646F8CADE076791376A07B7D80E927AC1E045C0");
-  assert.equal(sha256("supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql"), "D5495E304464E84D756631BE29B1E9CD28F980BB7B4CEF7FB5DEABF848E67A0D");
-  assert.equal(sha256("supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql"), "9DF43693148318051A38F4F9F8553BD3898F022332FF1ACF51C019C08A4FAE40");
-  assert.equal(sha256("supabase/migrations/20261201000600_m006_manager_review_approval.sql"), "3608C809E190AB713ED2EFFED4FE069F2090F107A44A4F776A50D1F741BD4248");
-  assert.equal(sha256("supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql"), "73D8877640B8C036F2499014C4FA0FE471CBC3C7294F53000800711F92DCE3B3");
+  assert.equal(sha256("supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql"), "ABE1412D9DB0BB0282E56828B4E270630B6BF81E32EE72139E97474D285F7D3F");
+  assert.equal(sha256("supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql"), "664F12C37B8596E69623A26C6555BEFE114EA50AB0625CF3CF78A949B1DC603D");
+  assert.equal(sha256("supabase/migrations/20261201000600_m006_manager_review_approval.sql"), "11720AD66785025DA2FF65A21C0995F0B2BCCD45AD5C1C3683E72668192A911E");
+  assert.equal(sha256("supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql"), "DD73A008F7F83A36FE71531DE3A5BB8FE5BFFBCAD0BB8F9D3AF9F319C5F7E7D6");
+  assert.equal(sha256("supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql"), "FC16193C262C97C525C7337033A3AF4C840F4E3E8585EC0041841B8F36D7B78D");
 
   const m008 = fs.readFileSync("supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql", "utf8");
   const granted = [...m008.matchAll(/^GRANT EXECUTE ON FUNCTION ([^;]+) TO authenticated;$/gm)].map((m) => m[1]);
@@ -130,4 +131,25 @@ test("Phase 8 regression: nozzlePatchSchema forbids reactivation_verified unless
   const panel = fs.readFileSync("src/features/config/components/station-config-panel.tsx", "utf8");
   assert.ok(panel.includes("confirmDisabled={!reactivationDialog?.verified}"));
   assert.ok(!panel.includes("`reactivation_verified = true`"));
+});
+
+test("Corrective regression: all migrations reject uppercase 'PUBLIC' role literals in has_*_privilege() and assert lowercase 'public'", () => {
+  const migrationExpectations: Array<[string, number]> = [
+    ["supabase/migrations/20261201000100_m001_foundation.sql", 0],
+    ["supabase/migrations/20261201000200_m002_config_and_audit.sql", 4],
+    ["supabase/migrations/20261201000300_m003_shift_domain.sql", 0],
+    ["supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql", 3],
+    ["supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql", 4],
+    ["supabase/migrations/20261201000600_m006_manager_review_approval.sql", 5],
+    ["supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql", 3],
+    ["supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql", 2],
+  ];
+
+  const badRoleLiteralPattern = /pg_catalog\.has_(?:function|table|schema)_privilege\(\s*'(?:PUBLIC|ANON|AUTHENTICATED|SERVICE_ROLE)'/;
+  for (const [filePath, expectedLowercaseCount] of migrationExpectations) {
+    const sql = fs.readFileSync(filePath, "utf8");
+    assert.equal(badRoleLiteralPattern.test(sql), false, `${filePath} must not pass uppercase pseudo-role string literals`);
+    const matches = sql.match(/pg_catalog\.has_function_privilege\('public',/g) ?? [];
+    assert.equal(matches.length, expectedLowercaseCount, `${filePath} lowercase public count mismatch`);
+  }
 });

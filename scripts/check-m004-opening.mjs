@@ -39,8 +39,8 @@ assert.equal(
 );
 assert.equal(
   sha256('supabase/migrations/20261201000200_m002_config_and_audit.sql'),
-  '62564612F39880BA8A636A54707076965DFDA513D2A3DD945DCA06131458CAB3',
-  'M002 must remain unmodified',
+  '72C423B2645C525EBD91023538E7CCC1EA0DBE132F09F986B2ECD00093625610',
+  'M002 must remain at verified hash',
 );
 assert.equal(
   sha256('supabase/migrations/20261201000300_m003_shift_domain.sql'),
@@ -58,6 +58,8 @@ assert.equal(statements.filter(classify.hasTransactionControl).length, 0, 'no to
 assert.equal(statements.filter(classify.isPipelineIncompatible).length, 0, 'no pipeline-incompatible statements');
 assert.ok(!sql.includes('-- pg-delta: transaction=false'), 'no transaction opt-out');
 assert.ok(!sql.includes('auth.uid'), 'no runtime auth.uid() dependency');
+assert.ok(!sql.includes("has_function_privilege('PUBLIC'"), 'must use lowercase public pseudo-role literal');
+assert.equal((sql.match(/pg_catalog\.has_function_privilege\('public',/g) ?? []).length, 3);
 assert.ok(!/\bFLOAT(?:4|8)?\b|\bDOUBLE\s+PRECISION\b|\bREAL\b/i.test(sql), 'no floating-point types');
 for (const plBody of sql.matchAll(/LANGUAGE plpgsql[\s\S]*?AS \$\$([\s\S]*?)\$\$/g)) {
   assert.ok(!/\bEXECUTE\b/i.test(plBody[1]), 'no dynamic SQL EXECUTE inside PL/pgSQL body');

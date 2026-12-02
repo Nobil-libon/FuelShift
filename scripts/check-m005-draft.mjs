@@ -39,8 +39,8 @@ assert.equal(
 );
 assert.equal(
   sha256('supabase/migrations/20261201000200_m002_config_and_audit.sql'),
-  '62564612F39880BA8A636A54707076965DFDA513D2A3DD945DCA06131458CAB3',
-  'M002 must remain unmodified',
+  '72C423B2645C525EBD91023538E7CCC1EA0DBE132F09F986B2ECD00093625610',
+  'M002 must match verified hash',
 );
 assert.equal(
   sha256('supabase/migrations/20261201000300_m003_shift_domain.sql'),
@@ -49,8 +49,8 @@ assert.equal(
 );
 assert.equal(
   sha256('supabase/migrations/20261201000400_m004_shift_opening_and_reads.sql'),
-  'D5495E304464E84D756631BE29B1E9CD28F980BB7B4CEF7FB5DEABF848E67A0D',
-  'M004 opening migration must remain unmodified',
+  'ABE1412D9DB0BB0282E56828B4E270630B6BF81E32EE72139E97474D285F7D3F',
+  'M004 opening migration must match verified hash',
 );
 
 const m005Path = 'supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql';
@@ -63,6 +63,8 @@ assert.equal(statements.filter(classify.hasTransactionControl).length, 0, 'no to
 assert.equal(statements.filter(classify.isPipelineIncompatible).length, 0, 'no pipeline-incompatible statements');
 assert.ok(!sql.includes('-- pg-delta: transaction=false'), 'no transaction opt-out');
 assert.ok(!sql.includes('auth.uid'), 'no runtime auth.uid() dependency');
+assert.ok(!sql.includes("has_function_privilege('PUBLIC'"), 'must use lowercase public pseudo-role literal');
+assert.equal((sql.match(/pg_catalog\.has_function_privilege\('public',/g) ?? []).length, 4);
 assert.ok(!/\bFLOAT(?:4|8)?\b|\bDOUBLE\s+PRECISION\b|\bREAL\b/i.test(sql), 'no floating-point types');
 for (const plBody of sql.matchAll(/LANGUAGE plpgsql[\s\S]*?AS \$\$([\s\S]*?)\$\$/g)) {
   assert.ok(!/\bEXECUTE\b/i.test(plBody[1]), 'no dynamic SQL EXECUTE inside PL/pgSQL body');
