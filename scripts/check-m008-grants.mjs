@@ -54,10 +54,52 @@ assert.equal(statements.filter(classify.hasTransactionControl).length, 0);
 assert.equal(statements.filter(classify.isPipelineIncompatible).length, 0);
 assert.ok(!sql.includes('-- pg-delta: transaction=false'));
 assert.ok(!sql.includes("has_function_privilege('PUBLIC'"), 'must use lowercase public pseudo-role literal');
-assert.equal((sql.match(/pg_catalog\.has_function_privilege\('public',/g) ?? []).length, 2);
+assert.equal((sql.match(/pg_catalog\.has_function_privilege\('public',/g) ?? []).length, 3);
+assert.equal((sql.match(/pg_catalog\.has_function_privilege\('service_role',/g) ?? []).length, 3);
 assert.ok(!astJson.includes('"AlterFunctionStmt"') && !/\bALTER\s+FUNCTION\b/i.test(sqlNoComments), 'M008 must not change function ownership');
 assert.ok(!/\bCREATE\s+(POLICY|TRIGGER|FUNCTION|TABLE)\b/i.test(sqlNoComments), 'M008 must not modify RLS/triggers/schema');
 assert.ok(!/\bGRANT\s+.*\bTO\s+(PUBLIC|anon|service_role)\b/i.test(sqlNoComments), 'Never grant PUBLIC, anon, or service_role');
+assert.ok(
+  !/\bGRANT\s+fuelshift_rpc_owner\s+TO\s+(?!postgres\s+WITH\s+ADMIN\s+FALSE,\s+INHERIT\s+FALSE,\s+SET\s+TRUE\s+GRANTED\s+BY\s+postgres;)/i.test(
+    sqlNoComments,
+  ),
+  'M008 may only grant temporary postgres-owned SET membership on fuelshift_rpc_owner',
+);
+assert.ok(
+  !/\bREVOKE\s+fuelshift_rpc_owner\s+FROM\s+postgres\s*;/i.test(sqlNoComments),
+  'M008 must qualify REVOKE fuelshift_rpc_owner FROM postgres WITH GRANTED BY postgres',
+);
+
+const grantTempIdx = sql.indexOf(
+  'GRANT fuelshift_rpc_owner TO postgres WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;',
+);
+const setRoleIdx = sql.indexOf('SET ROLE fuelshift_rpc_owner;');
+const activeCheckIdx = sql.indexOf("current_user <> 'fuelshift_rpc_owner'");
+const firstFnAclIdx = sql.indexOf('REVOKE ALL ON FUNCTION ');
+const lastFnAclIdx = sql.lastIndexOf('GRANT EXECUTE ON FUNCTION ');
+const resetRoleIdx = sql.indexOf('RESET ROLE;');
+const revokeTempIdx = sql.indexOf('REVOKE fuelshift_rpc_owner FROM postgres GRANTED BY postgres;');
+const postResetCheckIdx = sql.indexOf('M008 failed to restore role to postgres');
+
+assert.ok(
+  grantTempIdx > 0 &&
+    setRoleIdx > grantTempIdx &&
+    activeCheckIdx > setRoleIdx &&
+    firstFnAclIdx > activeCheckIdx &&
+    lastFnAclIdx > firstFnAclIdx &&
+    resetRoleIdx > lastFnAclIdx &&
+    revokeTempIdx > resetRoleIdx &&
+    postResetCheckIdx > revokeTempIdx,
+  'M008 must enforce precondition -> temp GRANT -> SET ROLE -> active role check -> all function ACLs -> RESET ROLE -> REVOKE temp membership -> post-reset verification order',
+);
+assert.ok(
+  sql.includes("m.grantor") &&
+    sql.includes("grantor_role.rolname = 'supabase_admin'") &&
+    sql.includes("m.admin_option IS TRUE") &&
+    sql.includes("m.set_option IS FALSE") &&
+    sql.includes("m.inherit_option IS FALSE"),
+  'M008 must verify original supabase_admin M001 membership both before and after temporary role switch',
+);
 
 const expectedPublicRpcs = [
   'public.get_my_profile()',

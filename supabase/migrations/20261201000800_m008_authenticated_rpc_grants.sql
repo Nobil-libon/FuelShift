@@ -62,7 +62,7 @@ DECLARE
     'private.audit_dto(public.shift_audit_logs)'
   ];
 BEGIN
-  IF current_user <> 'postgres' THEN
+  IF current_user <> 'postgres' OR session_user <> 'postgres' THEN
     RAISE EXCEPTION 'M008 permission completion requires postgres as migration creator';
   END IF;
 
@@ -70,9 +70,47 @@ BEGIN
     RAISE EXCEPTION 'fuelshift_rpc_owner role missing; cannot apply M008 grants';
   END IF;
 
+  IF (SELECT pg_catalog.count(*) FROM pg_catalog.pg_auth_members m
+      JOIN pg_catalog.pg_roles r ON r.oid = m.roleid
+      WHERE r.rolname = 'fuelshift_rpc_owner') <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_auth_members m
+       JOIN pg_catalog.pg_roles r ON r.oid = m.roleid
+       JOIN pg_catalog.pg_roles member_role ON member_role.oid = m.member
+       JOIN pg_catalog.pg_roles grantor_role ON grantor_role.oid = m.grantor
+       WHERE r.rolname = 'fuelshift_rpc_owner'
+         AND member_role.rolname = 'postgres'
+         AND grantor_role.rolname = 'supabase_admin'
+         AND m.admin_option IS TRUE
+         AND m.set_option IS FALSE
+         AND m.inherit_option IS FALSE
+     )
+     OR EXISTS (
+       SELECT 1 FROM pg_catalog.pg_auth_members m
+       JOIN pg_catalog.pg_roles r ON r.oid = m.member
+       WHERE r.rolname = 'fuelshift_rpc_owner'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_roles r
+       WHERE r.rolname = 'fuelshift_rpc_owner'
+         AND NOT r.rolcanlogin AND NOT r.rolinherit AND NOT r.rolbypassrls
+         AND NOT r.rolsuper AND NOT r.rolcreatedb AND NOT r.rolcreaterole
+         AND NOT r.rolreplication
+     ) THEN
+    RAISE EXCEPTION 'M008 precondition failed: unexpected fuelshift_rpc_owner membership or isolation state';
+  END IF;
+
   FOREACH v_sig IN ARRAY v_required_procs LOOP
     IF pg_catalog.to_regprocedure(v_sig) IS NULL THEN
       RAISE EXCEPTION 'Required function missing before M008 grant completion: %', v_sig;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc p
+      JOIN pg_catalog.pg_roles owner_role ON owner_role.oid = p.proowner
+      WHERE p.oid = pg_catalog.to_regprocedure(v_sig)
+        AND owner_role.rolname = 'fuelshift_rpc_owner'
+    ) THEN
+      RAISE EXCEPTION 'M008 precondition failed: expected owner fuelshift_rpc_owner for %', v_sig;
     END IF;
   END LOOP;
 
@@ -83,6 +121,20 @@ BEGIN
     WHERE n.nspname = 'public'
   ) <> 20 THEN
     RAISE EXCEPTION 'Unexpected public function count; expected exactly 20 FuelShift RPCs';
+  END IF;
+END $$;
+
+-- =============================================================================
+-- Scoped owner role switch: add temporary postgres-granted SET membership only
+-- for function REVOKE/GRANT statements, preserving supabase_admin's M001 row.
+-- =============================================================================
+GRANT fuelshift_rpc_owner TO postgres WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;
+SET ROLE fuelshift_rpc_owner;
+
+DO $$
+BEGIN
+  IF current_user <> 'fuelshift_rpc_owner' OR session_user <> 'postgres' THEN
+    RAISE EXCEPTION 'M008 failed to switch active role to fuelshift_rpc_owner (current_user=%, session_user=%)', current_user, session_user;
   END IF;
 END $$;
 
@@ -198,6 +250,12 @@ REVOKE ALL ON FUNCTION public.get_shift_history(public.status, text, integer) FR
 GRANT EXECUTE ON FUNCTION public.get_shift_history(public.status, text, integer) TO authenticated;
 
 -- =============================================================================
+-- Revert active role and remove only the temporary postgres-granted membership.
+-- =============================================================================
+RESET ROLE;
+REVOKE fuelshift_rpc_owner FROM postgres GRANTED BY postgres;
+
+-- =============================================================================
 -- 4. Final Security Completion Assertions (fail transaction on any drift).
 -- =============================================================================
 DO $$
@@ -224,6 +282,10 @@ DECLARE
     'public.get_dashboard()',
     'public.get_active_nozzles(text, integer)',
     'public.get_shift_history(public.status, text, integer)'
+  ];
+  v_rls_helpers text[] := ARRAY[
+    'private.active_role()',
+    'private.can_read_shift(uuid)'
   ];
   v_internal_privates text[] := ARRAY[
     'private.guard_profile_mutation()',
@@ -262,6 +324,10 @@ DECLARE
     'private.mutation_requests'
   ];
 BEGIN
+  IF current_user <> 'postgres' OR session_user <> 'postgres' THEN
+    RAISE EXCEPTION 'M008 failed to restore role to postgres (current_user=%, session_user=%)', current_user, session_user;
+  END IF;
+
   IF (SELECT pg_catalog.count(*) FROM pg_catalog.pg_auth_members m
       JOIN pg_catalog.pg_roles r ON r.oid = m.roleid
       WHERE r.rolname = 'fuelshift_rpc_owner') <> 1
@@ -277,6 +343,11 @@ BEGIN
          AND m.set_option IS FALSE
          AND m.inherit_option IS FALSE
      )
+     OR EXISTS (
+       SELECT 1 FROM pg_catalog.pg_auth_members m
+       JOIN pg_catalog.pg_roles r ON r.oid = m.member
+       WHERE r.rolname = 'fuelshift_rpc_owner'
+     )
      OR NOT EXISTS (
        SELECT 1 FROM pg_catalog.pg_roles r
        WHERE r.rolname = 'fuelshift_rpc_owner'
@@ -290,16 +361,56 @@ BEGIN
   FOREACH v_sig IN ARRAY v_public_rpcs LOOP
     IF pg_catalog.has_function_privilege('public', v_sig, 'EXECUTE')
        OR pg_catalog.has_function_privilege('anon', v_sig, 'EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role', v_sig, 'EXECUTE')
        OR NOT pg_catalog.has_function_privilege('authenticated', v_sig, 'EXECUTE') THEN
       RAISE EXCEPTION 'M008 public RPC ACL assertion failed for %', v_sig;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc p
+      JOIN pg_catalog.pg_roles owner_role ON owner_role.oid = p.proowner
+      WHERE p.oid = pg_catalog.to_regprocedure(v_sig)
+        AND owner_role.rolname = 'fuelshift_rpc_owner'
+        AND p.prosecdef IS TRUE
+        AND 'search_path=""' = ANY (p.proconfig)
+    ) THEN
+      RAISE EXCEPTION 'M008 public RPC ownership or search_path assertion failed for %', v_sig;
+    END IF;
+  END LOOP;
+
+  FOREACH v_sig IN ARRAY v_rls_helpers LOOP
+    IF pg_catalog.has_function_privilege('public', v_sig, 'EXECUTE')
+       OR pg_catalog.has_function_privilege('anon', v_sig, 'EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role', v_sig, 'EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated', v_sig, 'EXECUTE') THEN
+      RAISE EXCEPTION 'M008 RLS helper ACL assertion failed for %', v_sig;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc p
+      JOIN pg_catalog.pg_roles owner_role ON owner_role.oid = p.proowner
+      WHERE p.oid = pg_catalog.to_regprocedure(v_sig)
+        AND owner_role.rolname = 'fuelshift_rpc_owner'
+        AND p.prosecdef IS TRUE
+        AND 'search_path=""' = ANY (p.proconfig)
+    ) THEN
+      RAISE EXCEPTION 'M008 RLS helper ownership or search_path assertion failed for %', v_sig;
     END IF;
   END LOOP;
 
   FOREACH v_sig IN ARRAY v_internal_privates LOOP
     IF pg_catalog.has_function_privilege('public', v_sig, 'EXECUTE')
        OR pg_catalog.has_function_privilege('anon', v_sig, 'EXECUTE')
+       OR pg_catalog.has_function_privilege('service_role', v_sig, 'EXECUTE')
        OR pg_catalog.has_function_privilege('authenticated', v_sig, 'EXECUTE') THEN
       RAISE EXCEPTION 'M008 private function leakage detected for %', v_sig;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc p
+      JOIN pg_catalog.pg_roles owner_role ON owner_role.oid = p.proowner
+      WHERE p.oid = pg_catalog.to_regprocedure(v_sig)
+        AND owner_role.rolname = 'fuelshift_rpc_owner'
+        AND 'search_path=""' = ANY (p.proconfig)
+    ) THEN
+      RAISE EXCEPTION 'M008 internal private ownership or search_path assertion failed for %', v_sig;
     END IF;
   END LOOP;
 

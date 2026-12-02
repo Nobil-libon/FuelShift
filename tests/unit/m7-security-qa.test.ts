@@ -70,7 +70,7 @@ test("M001-M007 hashes match verified baseline and M008 enforces exact 20-RPC + 
   assert.equal(sha256("supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql"), "664F12C37B8596E69623A26C6555BEFE114EA50AB0625CF3CF78A949B1DC603D");
   assert.equal(sha256("supabase/migrations/20261201000600_m006_manager_review_approval.sql"), "11720AD66785025DA2FF65A21C0995F0B2BCCD45AD5C1C3683E72668192A911E");
   assert.equal(sha256("supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql"), "DD73A008F7F83A36FE71531DE3A5BB8FE5BFFBCAD0BB8F9D3AF9F319C5F7E7D6");
-  assert.equal(sha256("supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql"), "FC16193C262C97C525C7337033A3AF4C840F4E3E8585EC0041841B8F36D7B78D");
+  assert.equal(sha256("supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql"), "06F035A6D2405523E08245D0F1B19002D45C3360C57D67E4FB130322B4BB7F6B");
 
   const m008 = fs.readFileSync("supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql", "utf8");
   const granted = [...m008.matchAll(/^GRANT EXECUTE ON FUNCTION ([^;]+) TO authenticated;$/gm)].map((m) => m[1]);
@@ -142,7 +142,7 @@ test("Corrective regression: all migrations reject uppercase 'PUBLIC' role liter
     ["supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql", 4],
     ["supabase/migrations/20261201000600_m006_manager_review_approval.sql", 5],
     ["supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql", 3],
-    ["supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql", 2],
+    ["supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql", 3],
   ];
 
   const badRoleLiteralPattern = /pg_catalog\.has_(?:function|table|schema)_privilege\(\s*'(?:PUBLIC|ANON|AUTHENTICATED|SERVICE_ROLE)'/;
@@ -152,4 +152,46 @@ test("Corrective regression: all migrations reject uppercase 'PUBLIC' role liter
     const matches = sql.match(/pg_catalog\.has_function_privilege\('public',/g) ?? [];
     assert.equal(matches.length, expectedLowercaseCount, `${filePath} lowercase public count mismatch`);
   }
+});
+
+test("M008 scoped role-switch preconditions, restoration, rollback atomicity, and app-role isolation invariants", () => {
+  const m008 = fs.readFileSync("supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql", "utf8");
+  const sqlNoComments = m008.replace(/^--.*$/gm, "");
+
+  // Transaction boundary must stay implicit (single CLI transaction guarantees full rollback on any failure)
+  assert.equal(
+    /^\s*(?:BEGIN(?:\s+(?:WORK|TRANSACTION))?\s*;|START\s+TRANSACTION\b|COMMIT\b|ROLLBACK\b)/im.test(sqlNoComments),
+    false,
+    "M008 must rely on single implicit CLI transaction",
+  );
+
+  // Preconditions validate postgres session, supabase_admin M001 row, and owner = fuelshift_rpc_owner on all 45 functions
+  assert.ok(m008.includes("current_user <> 'postgres' OR session_user <> 'postgres'"));
+  assert.ok(m008.includes("M008 precondition failed: unexpected fuelshift_rpc_owner membership or isolation state"));
+  assert.ok(m008.includes("M008 precondition failed: expected owner fuelshift_rpc_owner for %"));
+
+  // Scoped switch ordering: temp GRANT -> SET ROLE -> active role check -> ACL statements -> RESET ROLE -> REVOKE temp
+  const grantTemp = m008.indexOf("GRANT fuelshift_rpc_owner TO postgres WITH ADMIN FALSE, INHERIT FALSE, SET TRUE GRANTED BY postgres;");
+  const setRole = m008.indexOf("SET ROLE fuelshift_rpc_owner;");
+  const activeRoleCheck = m008.indexOf("current_user <> 'fuelshift_rpc_owner'");
+  const firstAcl = m008.indexOf("REVOKE ALL ON FUNCTION ");
+  const lastAcl = m008.lastIndexOf("GRANT EXECUTE ON FUNCTION ");
+  const resetRole = m008.indexOf("RESET ROLE;");
+  const revokeTemp = m008.indexOf("REVOKE fuelshift_rpc_owner FROM postgres GRANTED BY postgres;");
+  const postResetCheck = m008.indexOf("M008 failed to restore role to postgres");
+
+  assert.ok(grantTemp > 0 && setRole > grantTemp && activeRoleCheck > setRole);
+  assert.ok(firstAcl > activeRoleCheck && lastAcl > firstAcl);
+  assert.ok(resetRole > lastAcl && revokeTemp > resetRole && postResetCheck > revokeTemp);
+
+  // Never grant fuelshift_rpc_owner to app roles or revoke supabase_admin's row
+  assert.equal(/GRANT\s+fuelshift_rpc_owner\s+TO\s+(?:PUBLIC|anon|authenticated|service_role)\b/i.test(sqlNoComments), false);
+  assert.equal(/REVOKE\s+fuelshift_rpc_owner\s+FROM\s+postgres\s*;/i.test(sqlNoComments), false);
+
+  // Verify exact post-reset assertions across all 45 routines (public, anon, service_role, search_path)
+  assert.equal((m008.match(/pg_catalog\.has_function_privilege\('service_role',/g) ?? []).length, 3);
+  assert.equal((m008.match(/'search_path=""' = ANY \(p\.proconfig\)/g) ?? []).length, 3);
+  assert.ok(m008.includes("m.admin_option IS TRUE"));
+  assert.ok(m008.includes("m.set_option IS FALSE"));
+  assert.ok(m008.includes("m.inherit_option IS FALSE"));
 });
