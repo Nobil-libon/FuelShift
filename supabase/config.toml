@@ -1,0 +1,51 @@
+# Isolated local Supabase development configuration (Supabase CLI v3.4.0)
+project_id = "fuelshift-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[local_smtp]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000", "http://127.0.0.1:3001", "http://localhost:3000"]
+jwt_expiry = 3600
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 8
+
+[auth.email]
+enabled = true
+enable_confirmations = false
+
+[experimental]
+stack = true
+
+[local.services.default]
+version = "bundled"
+
+[local.services.database]
+version = "17.12.0.002"
+
+[local.services.rest]
+version = "v16.6"

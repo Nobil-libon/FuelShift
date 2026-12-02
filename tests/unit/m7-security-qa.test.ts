@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { nozzlePatchSchema } from "../../src/types/contracts";
+import {
+  ACCOUNT_KIND_TEST_ONLY,
+  assertIsTestOnlyAuthUser,
+  assertNoClientSecretExposure,
+  generateUniquePassword,
+  getNormalizedTestAccounts,
+  normalizeEmail,
+  TEST_NAME_PREFIX,
+  validateOperatorRef,
+  validateProjectTarget,
+} from "../../scripts/lib/test-accounts-admin.mjs";
 
 function sha256(filePath: string): string {
   return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex").toUpperCase();
@@ -253,5 +265,166 @@ test("Local QA Supabase config gate stays disabled by default and in production 
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = prevKey;
     process.env.NEXT_PUBLIC_FUELSHIFT_ALLOW_LOCAL_QA = prevAllow;
     env.NODE_ENV = prevNodeEnv;
+  }
+});
+
+test("TEST_ONLY provisioning manifest normalizes all 5 emails to lowercase with strict roles and markers", () => {
+  const normalized = getNormalizedTestAccounts();
+  assert.deepEqual(
+    normalized.map((a) => [a.normalizedEmail, a.role, a.fullName]),
+    [
+      ["manager1@email.com", "MANAGER", "[TEST] Manager 1"],
+      ["manager2@email.com", "MANAGER", "[TEST] Manager 2"],
+      ["attendant1@email.com", "ATTENDANT", "[TEST] Attendant 1"],
+      ["attendant2@email.com", "ATTENDANT", "[TEST] Attendant 2"],
+      ["attendant3@email.com", "ATTENDANT", "[TEST] Attendant 3"],
+    ],
+  );
+  assert.equal(normalizeEmail("  Attendant1@Email.COM "), "attendant1@email.com");
+  for (const acc of normalized) {
+    assert.ok(acc.fullName.startsWith(TEST_NAME_PREFIX));
+  }
+});
+
+test("TEST_ONLY admin guards reject non-test accounts, mismatched refs, bad operators, weak passwords, and client secret leaks", () => {
+  assert.throws(
+    () =>
+      assertIsTestOnlyAuthUser(
+        { id: "11111111-1111-4111-8111-111111111111", email: "manager1@email.com", app_metadata: {} },
+        "manager1@email.com",
+      ),
+    /Refusing to overwrite a non-test account/,
+  );
+
+  assert.doesNotThrow(() =>
+    assertIsTestOnlyAuthUser(
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        email: "Attendant1@email.com",
+        app_metadata: { account_kind: ACCOUNT_KIND_TEST_ONLY },
+      },
+      "attendant1@email.com",
+    ),
+  );
+
+  assert.throws(
+    () =>
+      validateProjectTarget({
+        supabaseUrl: "https://myejcmouwulpsmwvbbcz.supabase.co",
+        confirmProject: "wrongref",
+        workdir: "tmp/local-supabase",
+        remoteDb: "",
+        allowHostedTestAccounts: true,
+      }),
+    /Project confirmation mismatch/,
+  );
+
+  assert.throws(
+    () =>
+      validateProjectTarget({
+        supabaseUrl: "https://myejcmouwulpsmwvbbcz.supabase.co",
+        confirmProject: "myejcmouwulpsmwvbbcz",
+        workdir: "tmp/local-supabase",
+        remoteDb: "",
+        allowHostedTestAccounts: false,
+      }),
+    /allow-hosted-test-accounts/,
+  );
+
+  assert.throws(
+    () =>
+      validateProjectTarget({
+        supabaseUrl: "https://myejcmouwulpsmwvbbcz.supabase.co",
+        confirmProject: "myejcmouwulpsmwvbbcz",
+        workdir: "tmp/local-supabase",
+        remoteDb: "postgresql://postgres:secret@host:5432/postgres",
+        allowHostedTestAccounts: true,
+      }),
+    /Do not embed DB passwords/,
+  );
+
+  assert.deepEqual(
+    validateProjectTarget({
+      supabaseUrl: "http://127.0.0.1:54321",
+      confirmProject: "local-supabase",
+      workdir: "tmp/local-supabase",
+      remoteDb: "",
+      allowHostedTestAccounts: false,
+    }),
+    { mode: "local", projectRef: "local-supabase", supabaseUrl: "http://127.0.0.1:54321" },
+  );
+
+  assert.throws(() => validateOperatorRef("   "), /--operator/);
+  assert.throws(() => validateOperatorRef("op\nline2"), /--operator/);
+  assert.equal(validateOperatorRef("  qa-operator  "), "qa-operator");
+
+  assert.throws(
+    () =>
+      assertNoClientSecretExposure({
+        NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY: "exposed",
+        SUPABASE_SERVICE_ROLE_KEY: "secret",
+      }),
+    /SECURITY VIOLATION/,
+  );
+  assert.throws(() => assertNoClientSecretExposure({}), /SUPABASE_SERVICE_ROLE_KEY/);
+
+  const generated = new Set<string>();
+  for (let i = 0; i < 5; i += 1) {
+    const pw = generateUniquePassword(24);
+    assert.equal(pw.length, 24);
+    assert.ok(/[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[^A-Za-z0-9]/.test(pw));
+    generated.add(pw);
+  }
+  assert.equal(generated.size, 5, "Each generated password must be unique");
+  assert.throws(() => generateUniquePassword(12), />= 20/);
+});
+
+test("Provisioning and deactivation scripts suppress outbound emails, remove shared passwords, audit atomically, ban logins, and never couple to src/", () => {
+  const adminLib = fs.readFileSync("scripts/lib/test-accounts-admin.mjs", "utf8");
+  const prov = fs.readFileSync("scripts/provision-test-accounts.mjs", "utf8");
+  const deact = fs.readFileSync("scripts/deactivate-test-accounts.mjs", "utf8");
+  const allScripts = `${adminLib}\n${prov}\n${deact}`;
+
+  for (const forbidden of [
+    "inviteUserByEmail",
+    "resetPasswordForEmail",
+    "auth.signUp",
+    "generateLink",
+    "FUELSHIFT_TEST_ACCOUNT_PASSWORD",
+    "Math.random",
+  ]) {
+    assert.equal(allScripts.includes(forbidden), false, `Forbidden pattern in provisioning scripts: ${forbidden}`);
+  }
+  assert.ok(adminLib.includes("crypto.randomInt"));
+  assert.ok(adminLib.includes("email_confirm: true"));
+  assert.ok(adminLib.includes("delete safePatch.email"));
+  assert.ok(prov.includes("authAction = 'EXISTING_UNCHANGED'"));
+  assert.ok(prov.includes("Refusing to rotate password for deactivated/banned TEST_ONLY user"));
+  assert.ok(prov.includes("SECURITY WARNING — ONE-TIME TEST_ONLY CREDENTIALS (DISPLAYED ONCE)"));
+  assert.ok(prov.includes("'PROFILE_PROVISIONED'::public.audit_action"));
+  assert.ok(prov.includes("ON CONFLICT (request_id, action, entity_id)"));
+  assert.ok(deact.includes("'PROFILE_DEACTIVATED'::public.audit_action"));
+  assert.ok(deact.includes("ban_duration: '876000h'"));
+
+  const srcFiles: string[] = [];
+  function walk(dir: string) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) srcFiles.push(full);
+    }
+  }
+  walk("src");
+  for (const file of srcFiles) {
+    const content = fs.readFileSync(file, "utf8");
+    for (const forbiddenRef of [
+      "provision-test-accounts",
+      "deactivate-test-accounts",
+      "test-accounts-admin",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "FUELSHIFT_TEST_ACCOUNT_PASSWORD",
+    ]) {
+      assert.equal(content.includes(forbiddenRef), false, `${file} must not reference ${forbiddenRef}`);
+    }
   }
 });
