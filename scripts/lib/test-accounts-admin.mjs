@@ -10,11 +10,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const SAFE_CLI_ARG_RE = /^[A-Za-z0-9_.:/@-]+$/;
 
 export const TEST_ACCOUNTS = Object.freeze([
-  Object.freeze({ email: 'manager1@email.com', fullName: '[TEST] Manager 1', role: 'MANAGER' }),
-  Object.freeze({ email: 'manager2@email.com', fullName: '[TEST] Manager 2', role: 'MANAGER' }),
-  Object.freeze({ email: 'Attendant1@email.com', fullName: '[TEST] Attendant 1', role: 'ATTENDANT' }),
-  Object.freeze({ email: 'Attendant2@email.com', fullName: '[TEST] Attendant 2', role: 'ATTENDANT' }),
-  Object.freeze({ email: 'Attendant3@email.com', fullName: '[TEST] Attendant 3', role: 'ATTENDANT' }),
+  Object.freeze({ email: 'manager1@example.com', fullName: '[TEST] Manager 1', role: 'MANAGER' }),
+  Object.freeze({ email: 'manager2@example.com', fullName: '[TEST] Manager 2', role: 'MANAGER' }),
+  Object.freeze({ email: 'attendant1@example.com', fullName: '[TEST] Attendant 1', role: 'ATTENDANT' }),
+  Object.freeze({ email: 'attendant2@example.com', fullName: '[TEST] Attendant 2', role: 'ATTENDANT' }),
+  Object.freeze({ email: 'attendant3@example.com', fullName: '[TEST] Attendant 3', role: 'ATTENDANT' }),
 ]);
 
 export function normalizeEmail(email) {

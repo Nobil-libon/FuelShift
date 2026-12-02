@@ -273,14 +273,14 @@ test("TEST_ONLY provisioning manifest normalizes all 5 emails to lowercase with 
   assert.deepEqual(
     normalized.map((a) => [a.normalizedEmail, a.role, a.fullName]),
     [
-      ["manager1@email.com", "MANAGER", "[TEST] Manager 1"],
-      ["manager2@email.com", "MANAGER", "[TEST] Manager 2"],
-      ["attendant1@email.com", "ATTENDANT", "[TEST] Attendant 1"],
-      ["attendant2@email.com", "ATTENDANT", "[TEST] Attendant 2"],
-      ["attendant3@email.com", "ATTENDANT", "[TEST] Attendant 3"],
+      ["manager1@example.com", "MANAGER", "[TEST] Manager 1"],
+      ["manager2@example.com", "MANAGER", "[TEST] Manager 2"],
+      ["attendant1@example.com", "ATTENDANT", "[TEST] Attendant 1"],
+      ["attendant2@example.com", "ATTENDANT", "[TEST] Attendant 2"],
+      ["attendant3@example.com", "ATTENDANT", "[TEST] Attendant 3"],
     ],
   );
-  assert.equal(normalizeEmail("  Attendant1@Email.COM "), "attendant1@email.com");
+  assert.equal(normalizeEmail("  Attendant1@Example.COM "), "attendant1@example.com");
   for (const acc of normalized) {
     assert.ok(acc.fullName.startsWith(TEST_NAME_PREFIX));
   }
@@ -290,8 +290,8 @@ test("TEST_ONLY admin guards reject non-test accounts, mismatched refs, bad oper
   assert.throws(
     () =>
       assertIsTestOnlyAuthUser(
-        { id: "11111111-1111-4111-8111-111111111111", email: "manager1@email.com", app_metadata: {} },
-        "manager1@email.com",
+        { id: "11111111-1111-4111-8111-111111111111", email: "manager1@example.com", app_metadata: {} },
+        "manager1@example.com",
       ),
     /Refusing to overwrite a non-test account/,
   );
@@ -300,10 +300,10 @@ test("TEST_ONLY admin guards reject non-test accounts, mismatched refs, bad oper
     assertIsTestOnlyAuthUser(
       {
         id: "11111111-1111-4111-8111-111111111111",
-        email: "Attendant1@email.com",
+        email: "Attendant1@example.com",
         app_metadata: { account_kind: ACCOUNT_KIND_TEST_ONLY },
       },
-      "attendant1@email.com",
+      "attendant1@example.com",
     ),
   );
 
