@@ -24,7 +24,7 @@ M001 and M003 did not contain `'PUBLIC'` string literals inside `has_*_privilege
 | **M005** | [20261201000500_m005_shift_draft_reconciliation.sql](file:///C:/Users/nobil/FuelShift/supabase/migrations/20261201000500_m005_shift_draft_reconciliation.sql) | Lines `953, 956, 959, 962` | `4` | `9DF43693148318051A38F4F9F8553BD3898F022332FF1ACF51C019C08A4FAE40` | `664F12C37B8596E69623A26C6555BEFE114EA50AB0625CF3CF78A949B1DC603D` |
 | **M006** | [20261201000600_m006_manager_review_approval.sql](file:///C:/Users/nobil/FuelShift/supabase/migrations/20261201000600_m006_manager_review_approval.sql) | Lines `742, 745, 748, 751, 754` | `5` | `3608C809E190AB713ED2EFFED4FE069F2090F107A44A4F776A50D1F741BD4248` | `11720AD66785025DA2FF65A21C0995F0B2BCCD45AD5C1C3683E72668192A911E` |
 | **M007** | [20261201000700_m007_dashboard_nozzles_history_reads.sql](file:///C:/Users/nobil/FuelShift/supabase/migrations/20261201000700_m007_dashboard_nozzles_history_reads.sql) | Lines `333, 336, 339` | `3` | `73D8877640B8C036F2499014C4FA0FE471CBC3C7294F53000800711F92DCE3B3` | `DD73A008F7F83A36FE71531DE3A5BB8FE5BFFBCAD0BB8F9D3AF9F319C5F7E7D6` |
-| **M008** | [20261201000800_m008_authenticated_rpc_grants.sql](file:///C:/Users/nobil/FuelShift/supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql) | Lines `291, 299` | `2` | `464AE4C0D9FC516555FE74A8CA5430B8C385D8611AEFF03B2E6814A951EA7BE7` | `FC16193C262C97C525C7337033A3AF4C840F4E3E8585EC0041841B8F36D7B78D` |
+| **M008** | [20261201000800_m008_authenticated_rpc_grants.sql](file:///C:/Users/nobil/FuelShift/supabase/migrations/20261201000800_m008_authenticated_rpc_grants.sql) | Lines `291, 299` *(subsequently updated under scoped owner role-switch authorization)* | `2` → `3` `'public'` assertions | `464AE4C0D9FC516555FE74A8CA5430B8C385D8611AEFF03B2E6814A951EA7BE7` | `FC16193C262C97C525C7337033A3AF4C840F4E3E8585EC0041841B8F36D7B78D` → `06F035A6D2405523E08245D0F1B19002D45C3360C57D67E4FB130322B4BB7F6B` |
 
 ## 3. Validator, Regression Test, and Static Suite Updates
 
@@ -34,12 +34,13 @@ M001 and M003 did not contain `'PUBLIC'` string literals inside `has_*_privilege
    - [check-m005-draft.mjs](file:///C:/Users/nobil/FuelShift/scripts/check-m005-draft.mjs)
    - [check-m006-review.mjs](file:///C:/Users/nobil/FuelShift/scripts/check-m006-review.mjs)
    - [check-m007-reads.mjs](file:///C:/Users/nobil/FuelShift/scripts/check-m007-reads.mjs)
-   - [check-m008-grants.mjs](file:///C:/Users/nobil/FuelShift/scripts/check-m008-grants.mjs)
+   - [check-m008-grants.mjs](file:///C:/Users/nobil/FuelShift/scripts/check-m008-grants.mjs) (updated to verify M008 scoped `fuelshift_rpc_owner` role-switch ordering, M001 membership restoration, and `'service_role'`/`'public'` assertions; `74` statements)
 2. **Unit Test Hashes & Regression Check Updated (`tests/unit/`):**
    - Updated expected hashes in [m3-opening.test.ts](file:///C:/Users/nobil/FuelShift/tests/unit/m3-opening.test.ts), [m4-draft-reconciliation.test.ts](file:///C:/Users/nobil/FuelShift/tests/unit/m4-draft-reconciliation.test.ts), [m5-review-approval.test.ts](file:///C:/Users/nobil/FuelShift/tests/unit/m5-review-approval.test.ts), [m6-integration.test.ts](file:///C:/Users/nobil/FuelShift/tests/unit/m6-integration.test.ts), and [m7-security-qa.test.ts](file:///C:/Users/nobil/FuelShift/tests/unit/m7-security-qa.test.ts).
-   - Added regression test `"Corrective regression: all migrations reject uppercase 'PUBLIC' role literals in has_*_privilege() and assert lowercase 'public'"` in [m7-security-qa.test.ts](file:///C:/Users/nobil/FuelShift/tests/unit/m7-security-qa.test.ts).
+   - Added regression tests in [m7-security-qa.test.ts](file:///C:/Users/nobil/FuelShift/tests/unit/m7-security-qa.test.ts) covering uppercase `'PUBLIC'` rejection and M008 scoped role-switch preconditions, restoration, rollback atomicity, and app-role isolation.
 3. **Static Verification Executed After Final Source/Test Edits:**
    - All 7 migration validators (`check-m001-runner.mjs` through `check-m008-grants.mjs`): **PASS** (`pgsql-parser` grammar `180006`).
-   - `npm.cmd test`: **28/28 PASS** (`0` fail, `0` skipped, `416.7708ms`).
+   - `npm.cmd test`: **29/29 PASS** (`0` fail, `0` skipped, `506.0315ms`).
    - `npm.cmd run lint` (`eslint src tests`): **PASS**.
    - `npm.cmd run typecheck` (`next typegen && tsc --noEmit`): **PASS**.
+   - `npm.cmd run build` (`next build --webpack`, Next.js `16.4.6`): **PASS** (`44` `.next/static/*.js` bundles scanned clean).
