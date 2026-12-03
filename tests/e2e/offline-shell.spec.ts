@@ -14,7 +14,7 @@ test('login and protected routes fail closed without configuration; mobile layou
   await expect(page.getByRole('status')).toContainText('not available yet');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'tmp/login-mobile.png', fullPage: true });
-  for (const path of ['/', '/attendant', '/manager']) {
+  for (const path of ['/', '/attendant', '/attendant/open', '/attendant/shift', '/attendant/history', '/attendant/history/11111111-1111-4111-8111-111111111111', '/manager', '/manager/reviews', '/manager/reviews/11111111-1111-4111-8111-111111111111', '/manager/config', '/manager/history', '/manager/audit']) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status()).toBe(307);
     expect(response.headers().location).toBe('/login');

@@ -9,6 +9,7 @@ import {
 } from "@/features/shifts/actions";
 import { AuditTimeline } from "@/components/shifts/audit-timeline";
 import { ConfirmDialog } from "@/components/shifts/confirm-dialog";
+import { ExportShiftPdfButton } from "@/components/shifts/export-shift-pdf-button";
 import { RpcErrorBanner } from "@/components/shifts/rpc-error-banner";
 import { ShiftFinancialSummary } from "@/components/shifts/shift-financial-summary";
 import { ShiftStatusBadge } from "@/components/shifts/status-badge";
@@ -160,6 +161,7 @@ export function ManagerReviewDetailPanel({
               </p>
             )}
           </div>
+          <ExportShiftPdfButton shiftId={shift.id} shiftNumber={shift.shift_number} />
         </div>
 
         {shift.status === "APPROVED" && (

@@ -9,6 +9,22 @@ export type ShiftStatus = z.infer<typeof shiftStatusSchema>;
 
 export const litreStringSchema = z.string().regex(/^[0-9]{1,9}\.[0-9]{3}$/);
 export const totalLitreStringSchema = z.string().regex(/^[0-9]{1,13}\.[0-9]{3}$/);
+export const dailyLitreStringSchema = z.string().regex(/^[0-9]{1,18}\.[0-9]{3}$/);
+export const dailyDateStringSchema = z
+  .string()
+  .regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/, "Date must use YYYY-MM-DD format")
+  .refine((value) => {
+    const [yearStr, monthStr, dayStr] = value.split("-");
+    const year = Number(yearStr);
+    const month = Number(monthStr);
+    const day = Number(dayStr);
+    const check = new Date(Date.UTC(year, month - 1, day));
+    return (
+      check.getUTCFullYear() === year &&
+      check.getUTCMonth() + 1 === month &&
+      check.getUTCDate() === day
+    );
+  }, "Valid calendar date (YYYY-MM-DD) is required");
 export const metreInputStringSchema = z.string().regex(/^[0-9]{1,9}(\.[0-9]{1,3})?$/);
 export const moneyInputStringSchema = z.string().regex(/^[0-9]{1,12}(\.[0-9]{1,2})?$/);
 export const positivePriceStringSchema = z
@@ -373,3 +389,56 @@ export type ManagerNozzlesPageDto = z.infer<typeof managerNozzlesPageSchema>;
 
 export const shiftHistoryPageSchema = paginatedPageSchema(shiftSummarySchema);
 export type ShiftHistoryPageDto = z.infer<typeof shiftHistoryPageSchema>;
+
+export const dailySummaryCountsSchema = z
+  .object({
+    total: z.number().int().nonnegative(),
+    approved: z.number().int().nonnegative(),
+    submitted: z.number().int().nonnegative(),
+    returned: z.number().int().nonnegative(),
+    open: z.number().int().nonnegative(),
+    unapproved: z.number().int().nonnegative(),
+  })
+  .strict();
+export type DailySummaryCountsDto = z.infer<typeof dailySummaryCountsSchema>;
+
+export const dailyApprovedTotalsSchema = z
+  .object({
+    petrol_litres: dailyLitreStringSchema,
+    petrol_sales: nonNegativeMoneyStringSchema,
+    diesel_litres: dailyLitreStringSchema,
+    diesel_sales: nonNegativeMoneyStringSchema,
+    total_litres: dailyLitreStringSchema,
+    total_sales: nonNegativeMoneyStringSchema,
+    cash: nonNegativeMoneyStringSchema,
+    upi: nonNegativeMoneyStringSchema,
+    card: nonNegativeMoneyStringSchema,
+    total_collections: nonNegativeMoneyStringSchema,
+    total_discrepancy: signedMoneyStringSchema,
+    flagged_count: z.number().int().nonnegative(),
+  })
+  .strict();
+export type DailyApprovedTotalsDto = z.infer<typeof dailyApprovedTotalsSchema>;
+
+export const dailyShiftItemSchema = z
+  .object({
+    shift: shiftSummarySchema,
+    attendant_name: z.string().trim().min(1).max(100).nullable(),
+    included_in_approved_totals: z.boolean(),
+  })
+  .strict();
+export type DailyShiftItemDto = z.infer<typeof dailyShiftItemSchema>;
+
+export const managerDailySummarySchema = z
+  .object({
+    date: dailyDateStringSchema,
+    timezone: z.literal("Asia/Kolkata"),
+    day_start_utc: isoUtcStringSchema,
+    day_end_utc: isoUtcStringSchema,
+    counts: dailySummaryCountsSchema,
+    approved_totals: dailyApprovedTotalsSchema,
+    shifts: z.array(dailyShiftItemSchema),
+    shifts_truncated: z.boolean(),
+  })
+  .strict();
+export type ManagerDailySummaryDto = z.infer<typeof managerDailySummarySchema>;

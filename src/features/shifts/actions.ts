@@ -24,6 +24,7 @@ import {
 import { createProfileDisplayClient } from "@/lib/supabase/profile-query";
 import {
   callGetDashboard,
+  callGetManagerDailySummary,
   callGetShiftHistory,
   loadAllAttendantNozzles,
 } from "@/lib/rpc/station-reads";
@@ -33,6 +34,7 @@ import type {
   CollectionsInputDto,
   CurrentShiftDto,
   DashboardDto,
+  ManagerDailySummaryDto,
   ManagerPendingReviewsDto,
   ManagerShiftReviewDetailDto,
   MeterPreviewDto,
@@ -237,4 +239,15 @@ export async function fetchShiftHistoryAction(
   await requireProfile();
   const supabase = await createClient();
   return callGetShiftHistory(supabase, { status, beforeShiftNumber, limit });
+}
+
+export async function fetchManagerDailySummaryAction(
+  date?: string | null,
+): Promise<RpcResult<ManagerDailySummaryDto>> {
+  if (!getPublicConfig()) {
+    return { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." };
+  }
+  await requireRole("MANAGER");
+  const supabase = await createClient();
+  return callGetManagerDailySummary(supabase, { date });
 }

@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
   attendantNozzlesPageSchema,
+  dailyDateStringSchema,
   dashboardSchema,
+  managerDailySummarySchema,
   managerNozzlesPageSchema,
   nozzleCodeSchema,
   pageLimitSchema,
@@ -10,6 +12,7 @@ import {
   type AttendantNozzleDto,
   type AttendantNozzlesPageDto,
   type DashboardDto,
+  type ManagerDailySummaryDto,
   type ManagerNozzlesPageDto,
   type NozzleDto,
   type RpcResult,
@@ -133,6 +136,24 @@ export async function callGetShiftHistory(
     p_limit: page.limit,
   });
   return parseRpcEnvelope(data, error, shiftHistoryPageSchema);
+}
+
+export async function callGetManagerDailySummary(
+  client: RpcCaller,
+  options: { date?: string | null } = {},
+): Promise<RpcResult<ManagerDailySummaryDto>> {
+  let normalizedDate: string | null = null;
+  if (options.date !== undefined && options.date !== null && options.date !== "") {
+    const parsed = dailyDateStringSchema.safeParse(options.date);
+    if (!parsed.success) {
+      return INVALID_INPUT_ERROR;
+    }
+    normalizedDate = parsed.data;
+  }
+  const { data, error } = await client.rpc("get_manager_daily_summary", {
+    p_date: normalizedDate,
+  });
+  return parseRpcEnvelope(data, error, managerDailySummarySchema);
 }
 
 export function isUuidString(value: unknown): value is string {

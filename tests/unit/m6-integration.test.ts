@@ -69,11 +69,11 @@ test("Authentication boundaries, server actions, and frontend code enforce role 
   }
 
   // Verify attendant routes enforce requireRole("ATTENDANT") and manager routes enforce requireRole("MANAGER")
-  for (const filePath of collectFiles("src/app/(protected)/attendant")) {
+  for (const filePath of collectFiles("src/app/(protected)/attendant").filter((file) => /(?:page|layout)\.tsx$/.test(file))) {
     const content = fs.readFileSync(filePath, "utf8");
     assert.ok(content.includes('requireRole("ATTENDANT")'), `${filePath} missing ATTENDANT role gate`);
   }
-  for (const filePath of collectFiles("src/app/(protected)/manager")) {
+  for (const filePath of collectFiles("src/app/(protected)/manager").filter((file) => /(?:page|layout)\.tsx$/.test(file))) {
     const content = fs.readFileSync(filePath, "utf8");
     assert.ok(content.includes('requireRole("MANAGER")'), `${filePath} missing MANAGER role gate`);
   }

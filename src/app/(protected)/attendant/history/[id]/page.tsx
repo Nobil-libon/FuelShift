@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { callGetShiftAudit, callGetShiftDetail } from "@/lib/rpc/shift-review";
 import { AuditTimeline } from "@/components/shifts/audit-timeline";
+import { ExportShiftPdfButton } from "@/components/shifts/export-shift-pdf-button";
 import { RpcErrorBanner } from "@/components/shifts/rpc-error-banner";
 import { ShiftFinancialSummary } from "@/components/shifts/shift-financial-summary";
 import { ShiftStatusBadge } from "@/components/shifts/status-badge";
@@ -19,7 +20,11 @@ export default async function AttendantShiftDetailPage({
   const { id } = await params;
   const supabase = await createClient();
 
-  const detailRes = await callGetShiftDetail(supabase, id);
+  // Both reads independently enforce shift ownership in the database.
+  const [detailRes, auditRes] = await Promise.all([
+    callGetShiftDetail(supabase, id),
+    callGetShiftAudit(supabase, { shiftId: id, limit: 20 }),
+  ]);
   if (!detailRes.ok) {
     return (
       <div className="space-y-4">
@@ -31,7 +36,6 @@ export default async function AttendantShiftDetailPage({
     );
   }
 
-  const auditRes = await callGetShiftAudit(supabase, { shiftId: id, limit: 20 });
   const { shift, readings, collections } = detailRes.data;
 
   return (
@@ -51,6 +55,7 @@ export default async function AttendantShiftDetailPage({
             {shift.reviewed_at ? ` · Reviewed ${formatUtcTimestamp(shift.reviewed_at)}` : ""}
           </p>
         </div>
+        <ExportShiftPdfButton shiftId={shift.id} shiftNumber={shift.shift_number} />
       </div>
 
       {shift.review_remark && (
