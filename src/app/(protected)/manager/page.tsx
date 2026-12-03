@@ -1,21 +1,38 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { callGetDashboard, callGetShiftHistory } from "@/lib/rpc/station-reads";
+import {
+  callGetDashboard,
+  callGetManagerDailySummary,
+  callGetShiftHistory,
+} from "@/lib/rpc/station-reads";
 import { RpcErrorBanner } from "@/components/shifts/rpc-error-banner";
 import { BooleanBadge, ShiftStatusBadge } from "@/components/shifts/status-badge";
 import { Button } from "@/components/ui/button";
-import { formatMoneyInr, formatUtcTimestamp } from "@/lib/shifts/presentation";
+import { DailySummarySection } from "@/features/dashboard/components/daily-summary-section";
+import {
+  formatMoneyInr,
+  formatUtcTimestamp,
+  getIstDateString,
+} from "@/lib/shifts/presentation";
 
 export const dynamic = "force-dynamic";
 
-export default async function ManagerDashboardPage() {
+export default async function ManagerDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ date?: string }>;
+}) {
   const profile = await requireRole("MANAGER");
+  const params = await searchParams;
+  const requestedDate = typeof params.date === "string" && params.date.trim() ? params.date.trim() : null;
+  const todayIstDate = getIstDateString();
   const supabase = await createClient();
 
-  const [dashRes, historyRes] = await Promise.all([
+  const [dashRes, historyRes, dailyRes] = await Promise.all([
     callGetDashboard(supabase),
     callGetShiftHistory(supabase, { limit: 5 }),
+    callGetManagerDailySummary(supabase, { date: requestedDate }),
   ]);
 
   if (!dashRes.ok) {
@@ -151,6 +168,13 @@ export default async function ManagerDashboardPage() {
           </dl>
         </section>
       )}
+
+      <DailySummarySection
+        initialSummary={dailyRes.ok ? dailyRes.data : null}
+        initialError={dailyRes.ok ? null : { code: dailyRes.code, message: dailyRes.message }}
+        initialRequestedDate={requestedDate ?? todayIstDate}
+        todayIstDate={todayIstDate}
+      />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

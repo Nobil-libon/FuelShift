@@ -194,19 +194,20 @@ export async function loadManagerShiftReviewDetail(
   if (!detailResult.ok) {
     return detailResult;
   }
-  const auditResult = await callGetShiftAudit(rpcClient, {
-    shiftId,
-    beforeAuditId: auditOptions.beforeAuditId,
-    limit: auditOptions.limit,
-  });
+  // Detail must succeed first. Audit and permitted profile display reads then
+  // have independent inputs and retain their own database authorization.
+  const { shift } = detailResult.data;
+  const [auditResult, displayMap] = await Promise.all([
+    callGetShiftAudit(rpcClient, {
+      shiftId,
+      beforeAuditId: auditOptions.beforeAuditId,
+      limit: auditOptions.limit,
+    }),
+    loadProfileDisplayMap(profileClient, [shift.attendant_id, shift.reviewed_by]),
+  ]);
   if (!auditResult.ok) {
     return auditResult;
   }
-  const { shift } = detailResult.data;
-  const displayMap = await loadProfileDisplayMap(profileClient, [
-    shift.attendant_id,
-    shift.reviewed_by,
-  ]);
   return {
     ok: true,
     data: {

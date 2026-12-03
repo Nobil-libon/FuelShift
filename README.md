@@ -2,18 +2,20 @@
 
 FuelShift is a role-based web application for fuel station shift operations, built on **Next.js (App Router)**, **TypeScript**, and **Supabase (PostgreSQL 17)**.
 
-> **Project Status:** **Milestone 1 (M1) Foundation is complete** on the Supabase production database (`myejcmouwulpsmwvbbcz`). Subsequent application milestones (M2+) remain pending and are not implemented in this repository.
+> **Project Status:** Core M1–M8 workflows are complete, with forward migration `M009` adding manager daily summaries across shifts, product sales charting (`PETROL` vs `DIESEL`), and server-side multi-page shift PDF exports. (`M009` must be pushed to production during an authorized migration window before deploying updated UI.)
 
 ---
 
 ## Architecture & Technology Stack
 
-- **Frontend / App Shell:** Next.js `16.4.6` (App Router, Webpack dev/build), React `19.3.1`, TypeScript `6.0.3`, Tailwind CSS v4, Radix UI, React Hook Form, Zod v4.
-- **Auth & Data Access:** `@supabase/ssr` and `@supabase/supabase-js` using `supabase.auth.getUser()` paired with the M001 `public.get_my_profile()` RPC (never client-editable `user_metadata`).
+- **Frontend / App Shell:** Next.js `16.4.6` (App Router, Webpack dev/build), React `19.3.1`, TypeScript `6.0.3`, Tailwind CSS v4, Radix UI, React Hook Form, Zod v4, `pdf-lib`.
+- **Auth & Data Access:** `@supabase/ssr` and `@supabase/supabase-js` using `supabase.auth.getUser()` paired with `public.get_my_profile()` and `SECURITY DEFINER` RPCs owned by `fuelshift_rpc_owner` (never client-editable `user_metadata`).
 - **Database:** PostgreSQL `17.12` (Supabase project `myejcmouwulpsmwvbbcz`).
-- **Application Routes (M1 Shell):**
+- **Application Routes:**
   - `/login` — Email/password sign-in UI (fails closed when public Supabase env config is absent).
-  - `/attendant` and `/manager` — Protected role-scoped shell routes guarded independently in server layouts/pages and `src/proxy.ts`.
+  - `/attendant`, `/attendant/open`, `/attendant/shift`, `/attendant/history`, `/attendant/history/[id]` — Attendant shift operations, history, and own-shift PDF export.
+  - `/manager`, `/manager/reviews`, `/manager/reviews/[id]`, `/manager/config`, `/manager/history`, `/manager/audit` — Manager dashboard (Daily Summary + Sales by Product chart in `Asia/Kolkata`), pending approvals, station config, shift history, audit trail, and shift PDF export.
+  - `/api/shifts/[id]/pdf` — Authenticated server-only A4 PDF export endpoint backed by `get_shift_detail` and `get_shift_audit`.
   - `/` — Resolves to the verified active profile's home route (`/attendant` or `/manager`), or redirects unauthenticated/inactive sessions to `/login`.
 
 ---
@@ -54,6 +56,14 @@ SHA256: `665543FC7A2FDBD57DE50A392AA1566D201AAF7CCB13F74E189F50DD691F3629`
 
 ---
 
+## Stretch Features & Reporting
+
+- **Daily Summary Across Shifts (`/manager`):** Powered by `public.get_manager_daily_summary(text)` (`M009`), grouping shifts by `opened_at` in `Asia/Kolkata` (`00:00–23:59 IST`). Separately displays all-status shift counts (`Approved`, `Submitted`, `Returned`, `Open`) while aggregating Petrol/Diesel litres & INR, Cash/UPI/Card collections, total collections, and net discrepancy strictly across `APPROVED` shifts.
+- **Sales by Product Chart (`/manager`):** Responsive inline SVG bar visualization synchronized to the Daily Summary date filter without extra charting dependencies, with Sales (INR) / Volume (Litres) toggle, keyboard/touch tooltips, actual totals summary, loading skeleton, and empty/error states.
+- **Individual Shift PDF Export (`/api/shifts/[id]/pdf`):** Multi-page A4 report generated server-side via `pdf-lib` from persisted shift readings (using historical `price_snapshot`), Petrol/Diesel totals, Cash/UPI/Card collections, discrepancy/threshold/flagged outcome, review remark, and audit timeline with repeated column headers across page breaks. Role and ownership are enforced by `get_shift_detail` and `get_shift_audit`.
+
+---
+
 ## Local Setup & Validation
 
 Use Node `22 LTS` or `24 LTS`:
@@ -79,19 +89,19 @@ Offline M001 statement-splitting and ownership-order check (requires the ignored
 node scripts/check-m001-runner.mjs
 ```
 
-Offline Playwright shell check (uses local Edge with external requests blocked; build first):
+Offline & Stretch Playwright E2E checks (uses local Edge with loopback servers; build first for default shell check):
 
 ```bash
 npx playwright test
+npx playwright test -c tests/stretch/playwright.stretch.config.ts
 ```
 
-> Local unit/E2E/static checks verify the client/server shell and SQL structure offline; they do not test live Supabase Auth or PostgreSQL RLS execution.
+> Local unit/E2E/static checks verify the client/server shell, SQL structure, PDF rendering, and mock-backed browser flows offline; live Supabase PostgreSQL execution of `M009` requires Docker locally or an authorized Supabase rollout.
 
 ---
 
 ## Migration & Deployment Approach
 
 - **Target project:** `myejcmouwulpsmwvbbcz` only.
-- **Execution mechanism:** Supabase CLI `3.4.0` (`supabase db push`) targeting the approved Supavisor pooler connection as `current_user = postgres` with `--skip-vault`, ephemeral `PGPASSWORD` in process memory (never committed or logged), no seed files, and no custom roles file.
-- **Transaction safety:** M001 contains no embedded `BEGIN`/`COMMIT`, so CLI `3.4.0` submits all 39 statements plus the `supabase_migrations.schema_migrations` version insert in one PostgreSQL extended-query batch.
-- **No retroactive edits:** Never modify `20261201000100_m001_foundation.sql` post-deployment; any future schema or policy changes must be authored as reviewed forward migrations (`M002+`).
+- **Pending Forward Migration:** `supabase/migrations/20261203000900_m009_daily_summary.sql` adds `idx_shifts_opened_at_desc` and `public.get_manager_daily_summary(text)` owned by `fuelshift_rpc_owner`. Apply `M009` via `supabase db push` (transient `PGPASSWORD` in memory, never committed) prior to promoting the application UI.
+- **No retroactive edits:** Never modify applied `M001`–`M008` migrations post-deployment; any future schema or policy changes must be authored as reviewed forward migrations (`M010+`).

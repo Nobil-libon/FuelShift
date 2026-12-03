@@ -14,11 +14,11 @@ export async function signIn(_state: LoginState, form: FormData): Promise<LoginS
   let destination: string;
   try {
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword(credentials.data);
+    // The password exchange returns a user verified by the Auth server.
+    const { data: { user }, error } = await supabase.auth.signInWithPassword(credentials.data);
     if (error) return { error: "Unable to sign in. Check your credentials and access." };
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
     const { data, error: profileError } = await supabase.rpc("get_my_profile");
-    const profile = user && !userError && !profileError ? parseProfile(data, user.id) : null;
+    const profile = user && !profileError ? parseProfile(data, user.id) : null;
     if (!profile) {
       await supabase.auth.signOut({ scope: "local" });
       return { error: "Unable to sign in. Check your credentials and access." };
