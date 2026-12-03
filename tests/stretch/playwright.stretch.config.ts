@@ -3,6 +3,7 @@ import path from "node:path";
 
 export default defineConfig({
   testDir: ".",
+  outputDir: "../../test-results/stretch",
   testMatch: "stretch-features.spec.ts",
   use: {
     baseURL: "http://127.0.0.1:3101",

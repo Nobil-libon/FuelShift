@@ -10,7 +10,9 @@ async function rpc(fn,body){
 }
 const current=await rpc('get_current_shift',{});
 const opened=current.shift ?? await rpc('open_shift',{p_request_id:randomUUID()});
-const saved=await rpc('save_shift_draft',{p_request_id:randomUUID(),p_id:opened.shift.id,p_expected_version:opened.shift.version,p_readings:opened.readings.map(r=>({nozzle_id:r.nozzle_id,closing:r.opening})),p_collections:{cash:'0.00',upi:'0.00',card:'0.00'}});
-await rpc('submit_shift',{p_request_id:randomUUID(),p_id:saved.shift.id,p_expected_version:saved.shift.version});
-writeFileSync('tmp/navigation-fixture.json',JSON.stringify({shiftId:saved.shift.id}));
+if (opened.shift.status !== 'SUBMITTED') {
+  const saved=await rpc('save_shift_draft',{p_request_id:randomUUID(),p_id:opened.shift.id,p_expected_version:opened.shift.version,p_readings:opened.readings.map(r=>({nozzle_id:r.nozzle_id,closing:r.opening})),p_collections:{cash:'0.00',upi:'0.00',card:'0.00'}});
+  await rpc('submit_shift',{p_request_id:randomUUID(),p_id:saved.shift.id,p_expected_version:saved.shift.version});
+}
+writeFileSync('tmp/navigation-fixture.json',JSON.stringify({shiftId:opened.shift.id}));
 console.log('Local submitted-shift fixture ready.');

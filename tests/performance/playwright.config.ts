@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: '.',
+  outputDir: '../../test-results/navigation',
   testMatch: ['navigation.spec.ts', 'workflow.spec.ts', 'security.spec.ts'],
   workers: 1,
   timeout: 90_000,

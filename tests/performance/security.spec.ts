@@ -28,6 +28,23 @@ test('real RLS, RPC permissions, ownership and direct-write denial', async ({ pa
   await expect(page.getByRole('heading', { name: 'Permitted Audit History' })).toHaveCount(0);
 });
 
+test('daily summaries and PDF downloads retain real manager/owner authorization', async ({ page, context }) => {
+  expect((await rpc('manager', 'get_manager_daily_summary')).ok).toBe(true);
+  expect((await rpc('attendant', 'get_manager_daily_summary')).code).toBe('FORBIDDEN');
+  expect((await localRequest(null, '/rest/v1/rpc/get_manager_daily_summary', 'POST', {})).status).toBe(401);
+  const url = `/api/shifts/${fixture.shiftId}/pdf`;
+  expect((await page.request.get(url)).status()).toBe(401);
+  await authenticate(context, 'other');
+  expect((await page.request.get(url)).status()).toBe(404);
+  await context.clearCookies();
+  await authenticate(context, 'attendant');
+  const pdf = await page.request.get(url);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  expect(pdf.headers()['cache-control']).toContain('no-store');
+  expect((await pdf.body()).subarray(0, 7).toString()).toMatch(/^%PDF-1\./);
+});
+
 test('inactive profiles reject old sessions and password login; malformed sessions fail closed', async ({ page, context }) => {
   const id = accounts.other.id as string;
   if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid local fixture ID');

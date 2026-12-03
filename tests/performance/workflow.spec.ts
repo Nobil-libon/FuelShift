@@ -35,7 +35,7 @@ test('return, correct, resubmit, approve, configure and open next shift using th
     await expect(attendant.getByText('Correct meter readings and collections.', { exact: true })).toBeVisible();
     await attendant.getByLabel('Closing reading for P01').fill('0.000');
     await attendant.getByRole('button', { name: 'Preview Meter Sales', exact: true }).click();
-    await expect(attendant.getByRole('alert')).toBeVisible();
+    await expect(attendant.getByRole('region', { name: 'Attendant workspace' }).getByRole('alert')).toContainText(/reading|opening|closing/i);
     await attendant.getByLabel('Closing reading for P01').fill(petrolClosing);
     await attendant.getByLabel('Closing reading for D01').fill(dieselClosing);
     await attendant.getByLabel('Cash (INR)', { exact: true }).fill('0.33');

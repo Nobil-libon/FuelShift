@@ -38,6 +38,10 @@ test('measure real authenticated navigation with controlled backend latency', as
       await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
       await page.goto(transition.from);
       await expect(page.locator('h1')).toBeVisible();
+      const link = transition.name ? page.getByRole('navigation').getByRole('link', { name: transition.name, exact: true }) : page.locator(`a[href="${transition.to}"]`).first();
+      // Offscreen detail links only begin prefetching when they enter the viewport.
+      // Settle that work before timing the click, just as for the navigation links.
+      await link.scrollIntoViewIfNeeded();
       await page.waitForLoadState('networkidle');
       const beforeRequests = backendLog().length;
       const requests: { path: string; type: string }[] = [];
@@ -57,7 +61,6 @@ test('measure real authenticated navigation with controlled backend latency', as
         });
         observer.observe(document.body, { childList: true, subtree: true, attributes: true });
       }, { targetPath: transition.to, readyText: transition.to.includes('/reviews/') ? 'Shift Audit Timeline' : typeof transition.heading === 'string' ? transition.heading : 'Shift #' });
-      const link = transition.name ? page.getByRole('navigation').getByRole('link', { name: transition.name, exact: true }) : page.locator(`a[href="${transition.to}"]`).first();
       await link.click();
       await expect(page).toHaveURL(`http://127.0.0.1:3100${transition.to}`);
       await expect(page.getByRole('heading', { name: transition.heading, level: 1 })).toBeVisible();
